@@ -472,7 +472,9 @@
 :root[data-office-backdrop] [data-testid="settings-sidebar"],
 :root[data-office-backdrop]
   [data-testid="community-rail"].bg-sidebar {
-  background-color: hsl(var(--sidebar-background) / 0.9);
+  /* Over the sidebar themes' "clear" rules further down (glass, custom
+   * sidebar), which left it fully see-through over the floor. */
+  background-color: hsl(var(--sidebar-background) / 0.9) !important;
 }
 
 /* …and the top bar above the sidebar (or above the server rail alone, when the
