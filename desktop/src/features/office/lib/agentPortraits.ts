@@ -40,7 +40,7 @@ const subscribe = (listener: () => void) => {
 
 /** An agent's headshot (a PNG data URL), or null when it has none. */
 export function useAgentPortrait(name: string | null | undefined): string | null {
-  React.useSyncExternalStore(subscribe, () => version);
+  React.useSyncExternalStore(subscribe, () => version, () => version);
   return name ? (portraits.get(keyOf(name)) ?? null) : null;
 }
 
