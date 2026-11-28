@@ -23,6 +23,18 @@ const ANIM_FRAMES: Record<AnimState, number[]> = {
 // scales with the sprite and stays aligned.
 const CHAR_SCALE = 1.08;
 
+/** A desk chair seen from behind, in sprite pixels with its feet at the
+ *  origin: a little wider and taller than an agent's body, so someone sitting
+ *  in it shows from the shoulders up. The floor draws it at every desk that
+ *  faces away from the viewer, empty or not (see OfficeFloor). */
+export function paintDeskChair(g: Graphics): void {
+  g.roundRect(-9, -17, 18, 13, 3).fill(0xc99550).stroke({ color: 0x3d2a17, width: 1 });
+  g.rect(-8, -16, 16, 2).fill(0xdcae6c); // top rail catching the light
+  g.rect(-8, -8, 16, 3).fill(0xa8743a);  // shade at the seat
+  g.rect(-7, -4, 2, 4).fill(0x3d2a17);   // legs
+  g.rect(5, -4, 2, 4).fill(0x3d2a17);
+}
+
 /** Ported from shahar061/the-office (office/characters/CharacterSprite.ts). */
 export class CharacterSprite {
   readonly container: Container;
@@ -98,13 +110,7 @@ export class CharacterSprite {
     }
     if (!this.chairBack) {
       const g = new Graphics();
-      // In sprite pixels, feet at the origin; the seated crop shows the body
-      // down to y = -11, so the back covers the hips and stands on the floor.
-      g.roundRect(-9, -17, 18, 13, 3).fill(0xc99550).stroke({ color: 0x3d2a17, width: 1 });
-      g.rect(-8, -16, 16, 2).fill(0xdcae6c); // top rail catching the light
-      g.rect(-8, -8, 16, 3).fill(0xa8743a);  // shade at the seat
-      g.rect(-7, -4, 2, 4).fill(0x3d2a17);   // legs
-      g.rect(5, -4, 2, 4).fill(0x3d2a17);
+      paintDeskChair(g);
       this.container.addChild(g);
       this.chairBack = g;
     }

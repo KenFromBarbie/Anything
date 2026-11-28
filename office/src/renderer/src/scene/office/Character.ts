@@ -262,19 +262,20 @@ export class Character {
     }
     this.sprite.setPosition(this.px + dx, this.py + dy);
     this.sprite.setSeatedCrop(dir === 'down' ? SEAT_LEG_CROP : dir === 'up' ? SEAT_BACK_CROP : SEAT_SIDE_CROP);
-    this.sprite.setChairBack(dir === 'up');
+    // (A desk's chair is drawn by the floor, in front of whoever sits in it.)
   }
 
   /** Sit on a café seat at the CURRENT tile, facing `dir`. The agent must have
    *  already walked onto the seat tile (drive this from walkToAndThen). Unlike
    *  sitAtDesk this leaves the agent's home desk untouched and never lights the
    *  focus halo — it's a break, not work. */
-  sitInPlace(dir: Direction): void {
+  sitInPlace(dir: Direction, nudgeY = 0): void {
     this.idleLoop = false;
     this.wandering = false;
     this.glowOn = false;
     this.arrivalCallback = null;
     this.applySitPose(dir);
+    if (nudgeY) this.sprite.setPosition(this.sprite.container.x, this.sprite.container.y + nudgeY);
   }
 
   /** True while the avatar is parked in a seated pose (desk or café). */

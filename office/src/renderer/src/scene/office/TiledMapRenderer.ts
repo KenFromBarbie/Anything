@@ -32,6 +32,8 @@ export interface TiledObject {
   y: number;
   width?: number;
   height?: number;
+  /** Free text; the generated office keeps a café chair's tile gid here. */
+  type?: string;
 }
 
 export interface TiledTilesetRef {

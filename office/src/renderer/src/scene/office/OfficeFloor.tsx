@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
-import { Application, Container, Graphics, Ticker, Texture } from 'pixi.js';
+import { Application, Container, Graphics, Sprite, Ticker, Texture } from 'pixi.js';
 // PixiJS uses new Function() internally, blocked by Electron CSP — this patches it.
 import 'pixi.js/unsafe-eval';
 import { useStore, type Agent } from '@/store/store';
@@ -11,6 +11,7 @@ import { hostedInBuzz, mirrorRole } from '@/host/buzzHost';
 import { emitAgentClick, emitDeskClick, emitPropClick, setAgentLocator } from './agentLocator';
 import { findMeetSeats, inChair, nearestReachable, reachableFrom, type MeetSeat } from './meetingSeats';
 import { Character, paintCup } from './Character';
+import { paintDeskChair } from './CharacterSprite';
 import { DeskScreen } from './DeskScreen';
 import { MessageEnvelope, type MessageAct } from './MessageEnvelope';
 import { hexToNumber, DEFAULT_CHARACTER, lookFor } from './cast';
@@ -181,6 +182,13 @@ function firstWords(prompt: string | undefined, maxWords = 6, maxChars = 42): st
   else if (truncatedWords) out += '…';
   return out;
 }
+
+/** How far the café chairs are pulled toward their table (pixels), and the
+ *  office tileset's chair facing down (the one above a table). */
+const CAFE_CHAIR_NUDGE = 5;
+/** A monitor seen from behind (a floor desk facing down): its top-left tile. */
+const MONITOR_BACK_GID = 1 + 26 * 16 + 9;
+const CAFE_CHAIR_FRONT_GID = 1 + 16 * 16 + 4;
 
 /** Agents who already walked in through the door this session. */
 const enteredFloor = new Set<string>();
@@ -555,6 +563,28 @@ export function OfficeFloor() {
         return 'up'; // open-floor overflow seat — no desk, just face away
       };
 
+      // The desks facing away from the viewer get a proper chair, the same
+      // whether anyone sits in it: drawn over the stool in the sheet, in
+      // front of a seated agent (its z is past theirs), so sitting down shows
+      // them from the shoulders up instead of swapping the chair for another.
+      {
+        const ts = mapRenderer.tileSize;
+        for (const tile of seatTiles) {
+          // Only at a desk: a computer in front (overflow seats in the
+          // boardroom also "face up").
+          if (facingForSeat(tile) !== 'up' || mapRenderer.gidAt('furniture-above', tile.x, tile.y - 2) !== theme.monitor.offTopLeftGid) continue;
+          const g = new Graphics();
+          g.eventMode = 'none';
+          paintDeskChair(g);
+          const pos = mapRenderer.tileToPixel(tile.x, tile.y);
+          // Where a seated agent's feet are (Character: SIT_OFFSET_UP).
+          g.position.set(pos.x + ts / 2, pos.y + ts + 3);
+          g.scale.set(1.08);
+          g.zIndex = pos.y + ts + 0.5;
+          charLayer.addChild(g);
+        }
+      }
+
       // ─── Cafeteria: purposeful coffee breaks ───────────────────────────────
       // Idle / finished agents occasionally stroll to the break area, sit at a
       // café table (or stand at the coffee machine / vending machine), emit an
@@ -875,7 +905,7 @@ export function OfficeFloor() {
         c.walkToAndThen(spot.tile, () => {
           // Bail if the break was cancelled or reassigned while walking.
           if (!rt.brk || rt.brk.spotIdx !== idx) return;
-          if (spot.seated) c.sitInPlace(spot.facing);
+          if (spot.seated) c.sitInPlace(spot.facing, spot.facing === 'up' ? -CAFE_CHAIR_NUDGE : 0);
           else { c.setIdle(); c.faceDirection(spot.facing); }
           // Something to eat with the coffee (or instead of it).
           if (!c.isCarryingCup() || Math.random() < 0.4) c.setSnack(true);
@@ -1249,12 +1279,35 @@ export function OfficeFloor() {
       // in depth order so people in front of it overlap it.
       for (const o of mapRenderer.getObjects('partitions')) {
         const h = o.height ?? 0;
+        const w = o.width ?? 0;
         const panel = new Graphics();
-        panel.rect(o.x - 2, o.y, 4, h).fill(0x302a28);
-        panel.rect(o.x - 1, o.y + 1, 2, h - 3).fill(0xebe8e0);
+        if (w > 0) {
+          // The spine between a pod's two desks (seen from above, a strip
+          // with its top edge catching the light), on the line between them.
+          panel.rect(o.x - 2, o.y - 3, w + 4, 6).fill(0x302a28);
+          panel.rect(o.x - 1, o.y - 2, w + 2, 3).fill(0xebe8e0);
+          panel.zIndex = o.y + 3;
+        } else {
+          // Up to the back panel's line, so a cubicle's corners meet.
+          panel.rect(o.x - 2, o.y - 12, 4, h + 12).fill(0x302a28);
+          panel.rect(o.x - 1, o.y - 11, 2, h + 9).fill(0xebe8e0);
+          panel.zIndex = o.y + h;
+        }
         panel.eventMode = 'none';
-        panel.zIndex = o.y + h;
         charLayer.addChild(panel);
+      }
+      // Café chairs, pulled up to their table: the ones above it face down
+      // (whoever sits shows over it), the ones below are seen from behind and
+      // stand in front of whoever sits in them.
+      for (const o of mapRenderer.getObjects('chairs')) {
+        const tex = mapRenderer.textureForGid(Number(o.type));
+        if (!tex) continue;
+        const front = Number(o.type) === CAFE_CHAIR_FRONT_GID;
+        const chair = new Sprite(tex);
+        chair.eventMode = 'none';
+        chair.position.set(o.x, o.y + (front ? CAFE_CHAIR_NUDGE : -CAFE_CHAIR_NUDGE));
+        chair.zIndex = o.y + tsB + (front ? -1 : 1);
+        charLayer.addChild(chair);
       }
       // Props that do something when clicked: a printer opens the export of
       // the shared files in the app.
@@ -1276,9 +1329,13 @@ export function OfficeFloor() {
       // the 2×2 monitor; characters stay on top.
       if (hostedInBuzz) {
         seatTiles.forEach((seat, i) => {
-          if (mapRenderer.gidAt('furniture-above', seat.x, seat.y - 2) !== theme.monitor.offTopLeftGid) return;
+          // The monitor two rows above the chair, or (a desk facing down) the
+          // back of one right in front of it.
+          const facingUp = mapRenderer.gidAt('furniture-above', seat.x, seat.y - 2) === theme.monitor.offTopLeftGid;
+          if (!facingUp && mapRenderer.gidAt('furniture-above', seat.x, seat.y) !== MONITOR_BACK_GID) return;
+          const top = facingUp ? seat.y - 2 : seat.y;
           const deskG = new Graphics();
-          deskG.rect(seat.x * tsB, (seat.y - 2) * tsB, 2 * tsB, 2 * tsB).fill({ color: 0xffffff, alpha: 0.001 });
+          deskG.rect(seat.x * tsB, top * tsB, 2 * tsB, 2 * tsB).fill({ color: 0xffffff, alpha: 0.001 });
           deskG.eventMode = 'static';
           deskG.cursor = 'pointer';
           deskG.zIndex = (seat.y - 1) * tsB;

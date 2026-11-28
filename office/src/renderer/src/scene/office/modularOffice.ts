@@ -136,6 +136,13 @@ const cafeSeatsFor = (people: number, size: keyof typeof CAFE_SHARE = 'normal') 
 // tileset at gid 1, interiors at 1025, 16 tiles a row.
 const O = (r: number, c: number) => 1 + r * 16 + c;
 const I = (r: number, c: number) => 1025 + r * 16 + c;
+// A desk facing down (the CEO's in the hand-drawn map): its top, its front,
+// the chair behind it, and a monitor seen from behind ([gid, dx, dy] from the
+// chair).
+const DESK_TOP = [O(0, 1), O(0, 2), O(0, 3)];
+const DESK_FRONT = [O(1, 1), O(1, 2), O(1, 3)];
+const DESK_CHAIR = O(18, 0);
+const MONITOR_BACK: Array<[number, number, number]> = [[O(26, 9), 0, 0], [O(26, 10), 1, 0], [O(27, 9), 0, 1], [O(27, 10), 1, 1]];
 /** `deep`: every row is floor space the piece stands on (a sofa, a table),
  *  so all of it blocks the way; otherwise only the bottom row does and the
  *  rows above are its height, drawn over people walking behind it. */
@@ -388,6 +395,7 @@ export function buildModularOffice(source: MapJson, headcount: Headcount): Modul
   const floorColumn = (x: number, sy: number, h: number, ty: number) => copy(floorFrom(x), sy, 1, h, x, ty, ['floor']);
 
   const props: ObjectJson[] = [];
+  const chairs: ObjectJson[] = [];
   const object = (name: string, x: number, y: number, w: number, h: number): ObjectJson =>
     ({ id: 0, name, type: '', x: x * 16, y: y * 16, width: w * 16, height: h * 16, rotation: 0, visible: true });
 
@@ -446,8 +454,10 @@ export function buildModularOffice(source: MapJson, headcount: Headcount): Modul
     set('collision', x, y + 1, 1);
     set('collision', x + 1, y + 1, 1);
     for (const [cx, cy] of [[x, y], [x + 1, y], [x, y + 3], [x + 1, y + 3]]) {
-      // Chairs facing the table (the wooden stools read as crates).
-      put(cy === y ? P.chairFront : P.chairBack, cx, cy);
+      // Chairs facing the table (the wooden stools read as crates). The scene
+      // draws them (the `chairs` layer) nudged up to the table: its art sits
+      // in the middle of its two rows, so on the tile grid they stood apart.
+      chairs.push({ ...object('cafe-chair', cx, cy, 1, 1), type: String((cy === y ? P.chairFront : P.chairBack).gid) });
       if (!names) {
         const name = `cafe-seat-${cafeSeats.length + 1}`;
         cafeSeats.push(name);
@@ -577,17 +587,43 @@ export function buildModularOffice(source: MapJson, headcount: Headcount): Modul
     copy(0, TOP_ROWS, 1, rows, 0, y0); // the outer wall
     band.forEach((cell, i) => {
       if (cell.kind === 'desks') {
-        copy(DESK_SRC_X, TOP_ROWS, DESK_W, rows, cell.x, y0);
-        for (let c = 0; c < DESK_W; c++) floorColumn(cell.x + c, TOP_ROWS, rows, y0);
-        // A cubicle panel between neighbouring desks (front and back row).
-        if (plan.cubicles && band[i - 1]?.kind === 'desks') {
-          partitions.push(object('partition', cell.x, y0 + 1, 0, 3), object('partition', cell.x, y0 + 6, 0, 3));
+        // A pod of two cubicles facing each other across one desk spine:
+        // the top desk faces down (its monitor seen from behind), the bottom
+        // one up, each entered from the aisle on its own side.
+        //   y0     aisle            y0+4…7  the hand-drawn desk facing up
+        //   y0+1   top chair        (monitor, desk, chair at y0+6)
+        //   y0+2…3 top desk         y0+8…9  aisle
+        for (let c = 0; c < DESK_W; c++) {
+          // Open floor first (and the outer wall below the bottom band).
+          copy(4, TOP_ROWS, 1, rows, cell.x + c, y0, ['walls', 'collision']);
+          floorColumn(cell.x + c, TOP_ROWS, rows, y0);
+        }
+        copy(DESK_SRC_X, 16, DESK_W, 4, cell.x, y0 + 4, ['furniture-below', 'furniture-above', 'collision']);
+        for (let c = 0; c < DESK_W; c++) {
+          set('furniture-below', cell.x + c, y0 + 2, DESK_TOP[c]);
+          set('furniture-above', cell.x + c, y0 + 3, DESK_FRONT[c]);
+          set('collision', cell.x + c, y0 + 2, 1);
+          set('collision', cell.x + c, y0 + 3, 1);
+        }
+        set('furniture-below', cell.x + 1, y0 + 1, DESK_CHAIR);
+        MONITOR_BACK.forEach(([gid, dx, dy]) => set('furniture-above', cell.x + 1 + dx, y0 + 1 + dy, gid));
+        // The cubicle walls: a side panel along the pod (one shared between
+        // neighbours) and the spine between the two desks. Each chair is
+        // reached from its aisle, not through the side panels.
+        if (plan.cubicles) {
+          if (band[i - 1]?.kind !== 'desks') partitions.push(object('partition', cell.x, y0 + 1, 0, 7));
+          partitions.push(object('partition', cell.x + DESK_W, y0 + 1, 0, 7));
+          partitions.push(object('partition', cell.x, y0 + 4, DESK_W, 0));
+          for (const seatRow of [y0 + 1, y0 + 6]) {
+            set('collision', cell.x, seatRow, 1);
+            set('collision', cell.x + DESK_W - 1, seatRow, 1);
+          }
         }
         desks += 2;
         const a = `pc-${desks - 1}`;
         const b = `pc-${desks}`;
-        spawn(a, { x: cell.x + 1, y: y0 + 2 });
-        spawn(b, { x: cell.x + 1, y: y0 + 7 });
+        spawn(a, { x: cell.x + 1, y: y0 + 1 });
+        spawn(b, { x: cell.x + 1, y: y0 + 6 });
         seats.push(a, b);
       } else if (cell.kind === 'aisle') {
         copy(4, TOP_ROWS, 1, rows, cell.x, y0, ['walls', 'collision']);
@@ -667,6 +703,7 @@ export function buildModularOffice(source: MapJson, headcount: Headcount): Modul
     objectLayer('zones', zones),
     objectLayer('partitions', partitions),
     objectLayer('props', props),
+    objectLayer('chairs', chairs),
   );
 
   // Break spots only where people can stand (a sofa can have a table or a
