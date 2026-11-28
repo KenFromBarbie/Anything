@@ -592,6 +592,8 @@ export function OfficeFloor() {
         for (const i of staffSeats) {
           const seat = seatTiles[i];
           if (!seat || facingForSeat(seat) !== 'up') continue;
+          // In a private office (a wall beside the desk) the office is enough.
+          if (mapRenderer.gidAt('walls', seat.x + 2, seat.y) !== 0) continue;
           const x0 = (seat.x - 1) * ts;
           const x1 = (seat.x + 2) * ts;
           const y0 = (seat.y - 3) * ts + 4;
@@ -1343,7 +1345,17 @@ export function OfficeFloor() {
         const h = o.height ?? 0;
         const w = o.width ?? 0;
         const panel = new Graphics();
-        if (w > 0) {
+        if (o.name === 'glass') {
+          // An office's glass front: a pane on its line, frame top and
+          // bottom, light catching it, drawn over whoever stands behind it.
+          panel.rect(o.x, o.y + 2, w, 10).fill({ color: 0xbfe6f2, alpha: 0.28 });
+          panel.rect(o.x, o.y + 2, w, 1).fill({ color: 0xffffff, alpha: 0.8 });
+          panel.rect(o.x, o.y + 11, w, 2).fill(0x5b6b75);
+          panel.rect(o.x + 3, o.y + 4, 1, 6).fill({ color: 0xffffff, alpha: 0.5 });
+          panel.rect(o.x, o.y + 1, 2, 12).fill(0x5b6b75);
+          panel.rect(o.x + w - 2, o.y + 1, 2, 12).fill(0x5b6b75);
+          panel.zIndex = o.y + 13;
+        } else if (w > 0) {
           // The spine between a pod's two desks (seen from above, a strip
           // with its top edge catching the light), on the line between them.
           panel.rect(o.x - 2, o.y - 3, w + 4, 6).fill(0x302a28);

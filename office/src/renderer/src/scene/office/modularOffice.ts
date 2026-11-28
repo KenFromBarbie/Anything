@@ -123,6 +123,8 @@ const DESKS_PER_RUN = 4;
 /** An executive desk in the nook: the executive room's desk (x 19–21, rows
  *  5–7) and a gap. */
 const EXEC_DESK_W = 4;
+/** An executive's private office: three columns inside and a wall. */
+const EXEC_OFFICE_W = 4;
 // Columns of the first band that must be aisles: under the CEO office's and
 // the boardroom's doors (5, 13), the task boards' stands (8, 12; OfficeFloor's
 // (8,11), (9,11), (12,11)), and the doors of the rooms/nook beyond (20, 26).
@@ -273,11 +275,14 @@ export function planOffice(h: Headcount): OfficePlan {
   const comfort = prefs.style && prefs.style !== 'auto' ? prefs.style : comfortFor(people);
   const allowed = (a: Amenity) => a === 'reception' || prefs.fill?.[a] !== false;
   const plush = comfort === 'luxury' || comfort === 'comfort';
-  const staffRoom = staff > 2;
-  const privateDesks = staffRoom ? 4 : 2;
+  // Two executives share the hand-drawn office in the wing; every other one
+  // gets a private office of their own along the top row.
+  const staffRoom = false;
+  const execOffices = Math.max(0, staff - 2);
+  const privateDesks = 2 + execOffices;
   // Everyone without a private desk sits on the open floor, plus one spare;
   // a desk pair is a front and a back desk.
-  const floorPeople = workers - Math.min(staff, privateDesks + Math.max(0, staff - 4));
+  const floorPeople = workers - Math.min(staff, privateDesks);
   const pairs = Math.max(1, Math.ceil((floorPeople + 1) / 2));
   const amenities: Amenity[] = (
     comfort === 'luxury' ? ['lounge', 'library'] :
@@ -287,10 +292,9 @@ export function planOffice(h: Headcount): OfficePlan {
   // The café in the wing seats 4; a café strip seats 8 more.
   const cafes = Math.max(0, Math.ceil((cafeSeatsFor(people, prefs.cafe) - 4) / 8));
   for (let i = 0; i < cafes; i++) amenities.push('cafe');
-  // The top row needs the CEO office and boardroom (and the executive room).
-  // More than four executives: a desk each in the nook, so it must fit them.
-  const execDesks = Math.max(0, staff - 4);
-  const minFloorW = LEFT_W + (staffRoom ? STAFF_ROOM.w : 0) + WING_TOP.w - WING.w + 1 + execDesks * EXEC_DESK_W;
+  // The top row needs the CEO office, the boardroom and the offices.
+  const execDesks = execOffices;
+  const minFloorW = LEFT_W + execDesks * EXEC_OFFICE_W + WING_TOP.w - WING.w + 1;
   // A very wide window is not filled: the floor became one long bare wall.
   const aspect = h.viewAspect && h.viewAspect > 0 ? Math.min(h.viewAspect, 2.4) : 0;
 
@@ -397,6 +401,7 @@ export function buildModularOffice(source: MapJson, headcount: Headcount): Modul
   const floorColumn = (x: number, sy: number, h: number, ty: number) => copy(floorFrom(x), sy, 1, h, x, ty, ['floor']);
 
   const props: ObjectJson[] = [];
+  const partitions: ObjectJson[] = [];
   const chairs: ObjectJson[] = [];
   const object = (name: string, x: number, y: number, w: number, h: number): ObjectJson =>
     ({ id: 0, name, type: '', x: x * 16, y: y * 16, width: w * 16, height: h * 16, rotation: 0, visible: true });
@@ -493,8 +498,40 @@ export function buildModularOffice(source: MapJson, headcount: Headcount): Modul
     x += STAFF_ROOM.w;
   }
   const padX = x;
-  for (let i = 0; i < plan.pad; i++) {
-    const px = padX + i;
+  // ── the executives' private offices, along the top row ─────────────────
+  // Each is EXEC_OFFICE_W wide: three columns inside (the desk along the back
+  // wall, its chair on row 5, floor below) and a solid wall to the next one.
+  // The front is glass with a door at the chair's column; behind it rows
+  // 9–10 are a walkway along the offices. (The CEO's office is twice as wide.)
+  const execSeats: string[] = [];
+  if (plan.execDesks > 0) {
+    // The boardroom's side door would open into the first office: wall it.
+    copy(WING_TOP.x, 4, 1, 1, LEFT_W - 1, 6, ['walls', 'collision']);
+  }
+  for (let k = 0; k < plan.execDesks; k++) {
+    const ox = padX + k * EXEC_OFFICE_W;
+    for (let c = 0; c < EXEC_OFFICE_W; c++) {
+      const px = ox + c;
+      const even = px % 2 === 0;
+      copy(even ? 20 : 21, 0, 1, 3, px, 0);
+      copy(even ? 20 : 21, 3, 1, 5, px, 3, ['floor']);
+      copy(even ? 20 : 21, 8, 1, 3, px, 8, ['floor', 'walls', 'collision']);
+      if (c !== 1) set('collision', px, 8, 1); // the glass, but for the door
+    }
+    copy(STAFF_ROOM.x, 5, 3, 3, ox, 3, ['walls', 'furniture-below', 'furniture-above', 'collision']);
+    copy(WING_TOP.x, 3, 1, 5, ox + EXEC_OFFICE_W - 1, 3, ['walls', 'collision']);
+    partitions.push(
+      { ...object('glass', ox, 8, 1, 0), width: 16 },
+      { ...object('glass', ox + 2, 8, 2, 0), width: 32 },
+    );
+    const name = `desk-exec-${k + 1}`;
+    spawn(name, { x: ox + 1, y: 5 });
+    execSeats.push(name);
+  }
+  const nookFrom = padX + plan.execDesks * EXEC_OFFICE_W;
+  const nookW = plan.pad - (nookFrom - padX);
+  for (let i = 0; i < nookW; i++) {
+    const px = nookFrom + i;
     const even = px % 2 === 0;
     // Back wall (rows 0–2) and bare floor (3–7) from the executive room's
     // middle; its desks' tiles and collision are left behind.
@@ -502,21 +539,10 @@ export function buildModularOffice(source: MapJson, headcount: Headcount): Modul
     copy(even ? 20 : 21, 3, 1, 5, px, 3, ['floor']);
     // The partition (rows 8–10), with a doorway at the nook's second column
     // (above an aisle: see FIRST_BAND_AISLES).
-    const door = plan.pad >= 3 && i === 1;
+    const door = nookW >= 3 && i === 1;
     copy(door ? (even ? 20 : 13) : (even ? 10 : 11), 8, 1, 3, px, 8, ['floor', 'walls', 'collision']);
   }
-  // Executives beyond the four offices: a desk each along the nook's back
-  // wall (rows 3–5; the chair's row 6 is reached from the walkway below).
-  const execSeats: string[] = [];
-  for (let k = 0; k < plan.execDesks; k++) {
-    const ex = padX + 1 + k * EXEC_DESK_W;
-    copy(STAFF_ROOM.x, 5, 3, 3, ex, 3, ['walls', 'furniture-below', 'furniture-above', 'collision']);
-    const name = `desk-exec-${k + 1}`;
-    spawn(name, { x: ex + 1, y: 5 });
-    execSeats.push(name);
-  }
-  const nookFrom = plan.execDesks ? padX + 1 + plan.execDesks * EXEC_DESK_W : padX;
-  furnishNook(nookFrom, plan.pad - (nookFrom - padX) - plan.openW, plan.comfort, put, errands, padX + 1);
+  furnishNook(nookFrom, nookW - plan.openW, plan.comfort, put, errands, nookFrom + 1);
 
   // ── wing: executive office over the café ─────────────────────────────────
   copy(WING_TOP.x, 0, WING_TOP.w, TOP_ROWS, WING_TOP.x + dx, 0);
@@ -581,7 +607,6 @@ export function buildModularOffice(source: MapJson, headcount: Headcount): Modul
 
   // ── the floor: bands of desks, aisles and amenity strips ─────────────────
   const seats: string[] = [];
-  const partitions: ObjectJson[] = [];
   let desks = 0;
   const last = plan.bands.length - 1;
   // Seats are numbered bottom band first, front desks then back.
