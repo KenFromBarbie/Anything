@@ -64,7 +64,7 @@ interface MapJson { width: number; height: number; tilewidth: number; layers: La
 
 /** An idle errand at a placed prop (see ErrandSpot in themeRegistry). */
 export interface ExtraErrand {
-  kind: 'water' | 'dispenser' | 'bin';
+  kind: 'water' | 'dispenser' | 'bin' | 'lounge' | 'smoke';
   stand: Tile;
   facing: 'up' | 'down' | 'left' | 'right';
   fx: Tile;
@@ -136,7 +136,10 @@ const cafeSeatsFor = (people: number, size: keyof typeof CAFE_SHARE = 'normal') 
 // tileset at gid 1, interiors at 1025, 16 tiles a row.
 const O = (r: number, c: number) => 1 + r * 16 + c;
 const I = (r: number, c: number) => 1025 + r * 16 + c;
-interface Piece { gid: number; w: number; h: number; walk?: boolean; rug?: boolean }
+/** `deep`: every row is floor space the piece stands on (a sofa, a table),
+ *  so all of it blocks the way; otherwise only the bottom row does and the
+ *  rows above are its height, drawn over people walking behind it. */
+interface Piece { gid: number; w: number; h: number; walk?: boolean; rug?: boolean; deep?: boolean }
 const P = {
   armchair: { gid: O(16, 0), w: 1, h: 1 },
   armchairSide: { gid: O(16, 2), w: 1, h: 1 },
@@ -151,8 +154,8 @@ const P = {
   vending: { gid: O(16, 14), w: 2, h: 3 },
   cabWood: { gid: O(18, 1), w: 1, h: 2 },
   cabGrey: { gid: O(18, 2), w: 1, h: 2 },
-  lowCab: { gid: O(18, 4), w: 2, h: 2 },
-  lowCabGrey: { gid: O(18, 6), w: 2, h: 2 },
+  lowCab: { gid: O(18, 4), w: 2, h: 2, deep: true },
+  lowCabGrey: { gid: O(18, 6), w: 2, h: 2, deep: true },
   picture: { gid: O(24, 0), w: 2, h: 2, walk: true },
   picture2: { gid: O(24, 2), w: 2, h: 2, walk: true },
   whiteboard: { gid: O(26, 2), w: 2, h: 2, walk: true },
@@ -165,8 +168,8 @@ const P = {
   // a tile up, so the piece is 3×3 (2×2 cut the second one in half).
   shelfWood: { gid: O(8, 8), w: 3, h: 3 },
   shelfBooks: { gid: O(8, 13), w: 2, h: 3 },
-  sofa: { gid: I(72, 1), w: 3, h: 2 },
-  sofaWhite: { gid: I(72, 4), w: 3, h: 2 },
+  sofa: { gid: I(72, 1), w: 3, h: 2, deep: true },
+  sofaWhite: { gid: I(72, 4), w: 3, h: 2, deep: true },
   fireplace: { gid: I(67, 4), w: 2, h: 4 },
   books: { gid: I(68, 10), w: 2, h: 3 },
   books2: { gid: I(71, 10), w: 2, h: 3 },
@@ -177,7 +180,7 @@ const P = {
   globe: { gid: I(66, 12), w: 1, h: 2 },
   stool: { gid: I(31, 4), w: 1, h: 1, walk: true },
   /** A long low coffee table (in front of a sofa). */
-  coffeeTable: { gid: I(13, 7), w: 3, h: 2 },
+  coffeeTable: { gid: I(13, 7), w: 3, h: 2, deep: true },
   /** A small round table: a café table, or a side table by an armchair. */
   roundTable: { gid: I(13, 6), w: 1, h: 1 },
   rugBlue: { gid: I(11, 13), w: 3, h: 4, rug: true },
@@ -406,9 +409,15 @@ export function buildModularOffice(source: MapJson, headcount: Headcount): Modul
         const gid = p.gid + r * 16 + c;
         if (p.rug) { set('walls', x + c, y + r, gid); continue; }
         const bottom = r === p.h - 1;
-        set(bottom ? 'furniture-below' : 'furniture-above', x + c, y + r, gid);
-        if (bottom && !p.walk) set('collision', x + c, y + r, 1);
+        // A deep piece is all floor space: drawn under people (someone
+        // sitting on a sofa shows in front of its back).
+        set(bottom || p.deep ? 'furniture-below' : 'furniture-above', x + c, y + r, gid);
+        if ((bottom || p.deep) && !p.walk) set('collision', x + c, y + r, 1);
       }
+    }
+    // A sofa seats people on a break: they step up from the floor in front.
+    if (p === P.sofa || p === P.sofaWhite) {
+      for (let c = 0; c < p.w; c++) errands.push({ kind: 'lounge', stand: { x: x + c, y: y + p.h }, facing: 'up', fx: { x: x + c, y: y + p.h - 1 } });
     }
   };
   /** A printer on a low cabinet whose bottom row is `y`. The cabinet's top
@@ -609,6 +618,8 @@ export function buildModularOffice(source: MapJson, headcount: Headcount): Modul
   copy(DOOR_SRC_X, 20, 1, 2, doorX, 20 + dy, ['walls', 'collision']);
   if (reception) copy(DOOR_SRC_X, 20, 1, 2, doorX + 1, 20 + dy, ['walls', 'collision']);
   spawn('entrance', { x: doorX, y: 20 + dy });
+  // Smokers step out to the door.
+  errands.push({ kind: 'smoke', stand: { x: doorX, y: 20 + dy }, facing: 'down', fx: { x: doorX, y: 21 + dy } });
 
   // ── coordinates that move with their module ─────────────────────────────
   const place = (t: Tile): Tile | null => {
@@ -658,6 +669,19 @@ export function buildModularOffice(source: MapJson, headcount: Headcount): Modul
     objectLayer('props', props),
   );
 
+  // Break spots only where people can stand (a sofa can have a table or a
+  // wall right in front of it).
+  const seen = new Set<string>();
+  const usable = errands.filter((e) => {
+    if (e.kind !== 'lounge' && e.kind !== 'smoke') return true;
+    const { x: sx, y: sy } = e.stand;
+    if (sx < 0 || sy < 0 || sx >= W || sy >= H || out.get('collision')![sy * W + sx]) return false;
+    const key = `${sx},${sy}`;
+    if (seen.has(key)) return false;
+    seen.add(key);
+    return true;
+  });
+
   return {
     map: { ...source, width: W, height: H, nextlayerid: id, layers },
     comfort: plan.comfort,
@@ -668,7 +692,7 @@ export function buildModularOffice(source: MapJson, headcount: Headcount): Modul
     cafeSeatNames: cafeSeats,
     coffeeTray,
     place,
-    errands,
+    errands: usable,
     key: keyOf(plan),
   };
 }

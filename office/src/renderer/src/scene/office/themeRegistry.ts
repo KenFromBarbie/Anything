@@ -46,7 +46,7 @@ export type Facing = 'up' | 'down' | 'left' | 'right';
 /** Kinds of small idle errands around the office (incl. plant watering).
  *  'smoke' is the boss special: cigar at the open window, god only. */
 export type ErrandKind =
-  | 'water' | 'window' | 'dispenser' | 'fridge' | 'shelf' | 'bin' | 'smoke';
+  | 'water' | 'window' | 'dispenser' | 'fridge' | 'shelf' | 'bin' | 'smoke' | 'lounge';
 
 /** One idle-errand anchor: a stand tile + facing, an `fx` tile for the ambient
  *  animation, a duration, and an optional god-only restriction. */
@@ -292,7 +292,7 @@ export const BROOKLYN99_THEME: ThemeConfig = {
   cast: OFFICE_THEME.cast,
 };
 
-const ERRAND_SECONDS = { water: 4.5, dispenser: 3.5, bin: 2.6 } as const;
+const ERRAND_SECONDS = { water: 4.5, dispenser: 3.5, bin: 2.6, lounge: 24, smoke: 14 } as const;
 const modularCache = new Map<string, ThemeConfig>();
 
 /** The office built to the team's size (see modularOffice.ts): the same

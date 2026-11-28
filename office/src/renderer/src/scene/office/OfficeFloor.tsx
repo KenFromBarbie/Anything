@@ -104,8 +104,11 @@ const ERRAND_THOUGHTS: Record<ErrandKind, readonly string[]> = {
   fridge:    ['office.errand.fridge.0', 'office.errand.fridge.1', 'office.errand.fridge.2'],
   shelf:     ['office.errand.shelf.0', 'office.errand.shelf.1', 'office.errand.shelf.2'],
   bin:       ['office.errand.bin.0', 'office.errand.bin.1', 'office.errand.bin.2'],
-  smoke:     ['office.errand.smoke.0', 'office.errand.smoke.1', 'office.errand.smoke.2', 'office.errand.smoke.3']
+  smoke:     ['office.errand.smoke.0', 'office.errand.smoke.1', 'office.errand.smoke.2', 'office.errand.smoke.3'],
+  lounge:    ['office.errand.lounge.0', 'office.errand.lounge.1', 'office.errand.lounge.2', 'office.errand.lounge.3']
 };
+/** A worker's smoke break by the door (the boss's cigar lines are his own). */
+const SMOKE_BREAK_THOUGHTS = ['office.errand.smokeBreak.0', 'office.errand.smokeBreak.1', 'office.errand.smokeBreak.2'] as const;
 
 /** What workers blurt out when the boss walks by — performative excellence.
  *  `{{done}}` interpolates that worker's REAL done-task count. */
@@ -811,6 +814,7 @@ export function OfficeFloor() {
         }
         cafeTaken[rt.brk.spotIdx] = null;
         rt.brk = undefined;
+        rt.character.setSnack(false);
       };
 
       // End a break gracefully: free the seat, drop the bubble — and settle the
@@ -873,6 +877,8 @@ export function OfficeFloor() {
           if (!rt.brk || rt.brk.spotIdx !== idx) return;
           if (spot.seated) c.sitInPlace(spot.facing);
           else { c.setIdle(); c.faceDirection(spot.facing); }
+          // Something to eat with the coffee (or instead of it).
+          if (!c.isCarryingCup() || Math.random() < 0.4) c.setSnack(true);
           rt.brk.phase = 'lingering';
           rt.brk.timer = 8 + Math.random() * 8;   // 8–16s of lingering
           rt.brk.quipTimer = 4 + Math.random() * 4;
@@ -1019,6 +1025,7 @@ export function OfficeFloor() {
         rt.err = undefined;
         rt.character.stopWatering();
         rt.character.stopSmoking();
+        rt.character.stopLounging();
       };
 
       let errCooldown = 18;
@@ -1078,7 +1085,7 @@ export function OfficeFloor() {
           rt!.err.phase = 'doing';
           rt!.err.timer = 0;
           c.faceDirection(spot.facing);
-          const lines = ERRAND_THOUGHTS[spot.kind];
+          const lines = spot.kind === 'smoke' && !agent!.isGod ? SMOKE_BREAK_THOUGHTS : ERRAND_THOUGHTS[spot.kind];
           c.showThought(t(lines[Math.floor(Math.random() * lines.length)]));
           const finish = (): void => {
             const wasGod = !!agent!.isGod;
@@ -1089,6 +1096,7 @@ export function OfficeFloor() {
           };
           if (spot.kind === 'water') c.startWatering(spot.duration, finish);
           else if (spot.kind === 'smoke') c.startSmoking(spot.duration, finish);
+          else if (spot.kind === 'lounge') c.startLounging(spot.fx, spot.duration, finish);
         });
       };
 

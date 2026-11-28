@@ -99,9 +99,10 @@ test('a wide view widens the floor with open floor, not furniture', () => {
   assert.ok(wide.map.width > narrow.map.width);
   assert.ok((wide.map.width - 2) / (wide.map.height - 2) >= 1.7);
   // A wide view used to add lounges and libraries until the floor filled it.
-  const pieces = (o) => o.map.layers.find((l) => l.name === 'furniture-below').data.filter(Boolean).length;
+  const pieces = (o) => o.map.layers.filter((l) => l.name === 'furniture-below' || l.name === 'furniture-above')
+    .reduce((n, l) => n + l.data.filter(Boolean).length, 0);
   // (The reception by the door, once there is room for it.)
-  assert.ok(pieces(wide) <= pieces(narrow) + 8, `${pieces(wide)} vs ${pieces(narrow)}`);
+  assert.ok(pieces(wide) <= pieces(narrow) + 12, `${pieces(wide)} vs ${pieces(narrow)}`);
   assert.equal(wide.primarySeatNames.length, narrow.primarySeatNames.length);
 });
 

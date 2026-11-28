@@ -495,6 +495,48 @@ export class Character {
   /** Light a cigar for `seconds`: a glowing stub in hand and smoke puffs
    *  drifting up. Pure boss energy; pair it with a window for plausible
    *  deniability. `onDone` fires when it's been smoked down. */
+  private snack = false;
+  /** Hold something to eat (a café break). */
+  setSnack(on: boolean): void {
+    this.snack = on;
+  }
+
+  private loungeT = -1;
+  private loungeDur = 0;
+  private onLoungeDone: (() => void) | null = null;
+  private loungeFrom: { x: number; y: number } | null = null;
+
+  /** Sit back on the sofa at `seat` (the agent stands in front of it) for
+   *  `seconds`, facing the room, then step back down and call `onDone`. */
+  startLounging(seat: { x: number; y: number }, seconds: number, onDone?: () => void): void {
+    this.loungeFrom = { x: this.px, y: this.py };
+    const pos = this.mapRenderer.tileToPixel(seat.x, seat.y);
+    this.px = pos.x + this.mapRenderer.tileSize / 2;
+    this.py = pos.y + this.mapRenderer.tileSize;
+    this.applySitPose('down');
+    // On the seat, not pushed forward the way a desk chair tucks in.
+    this.sprite.setPosition(this.px, this.py + 2);
+    this.loungeT = 0;
+    this.loungeDur = seconds;
+    this.onLoungeDone = onDone ?? null;
+  }
+
+  /** Get up off the sofa (the break ended or real work arrived). */
+  stopLounging(): void {
+    if (this.loungeT < 0) return;
+    this.loungeT = -1;
+    this.onLoungeDone = null;
+    if (this.loungeFrom) {
+      this.px = this.loungeFrom.x;
+      this.py = this.loungeFrom.y;
+      this.loungeFrom = null;
+    }
+    this.sitting = false;
+    this.sprite.setSeatedCrop(0);
+    this.sprite.setAnimation('idle', this.direction);
+    this.sprite.setPosition(this.px, this.py);
+  }
+
   startSmoking(seconds: number, onDone?: () => void): void {
     this.smokeT = 0;
     this.smokeDur = seconds;
@@ -587,7 +629,7 @@ export class Character {
 
     // Working agents stay seated; between tasks they wander the office.
     // A cheer, a watering or a cigar holds roaming so the effect plays in place.
-    const heldByFx = this.cheerT >= 0 || this.waterT >= 0 || this.smokeT >= 0;
+    const heldByFx = this.cheerT >= 0 || this.waterT >= 0 || this.smokeT >= 0 || this.loungeT >= 0;
     if (this.state === 'walk') this.updateWalk(dt);
     else if (this.wandering && !heldByFx) this.updateWander(dt);
     if (this.idleLoop && !heldByFx) this.updateIdleLoop(dt);
@@ -665,7 +707,15 @@ export class Character {
     }
 
     // ── Sprite-riding effects ────────────────────────────────────────────────
-    const active = this.cheerT >= 0 || this.waterT >= 0 || this.smokeT >= 0 || this.carryingCup;
+    if (this.loungeT >= 0) {
+      this.loungeT += dt;
+      if (this.loungeT >= this.loungeDur) {
+        const cb = this.onLoungeDone;
+        this.stopLounging();
+        cb?.();
+      }
+    }
+    const active = this.cheerT >= 0 || this.waterT >= 0 || this.smokeT >= 0 || this.carryingCup || this.snack;
     if (!active) {
       if (this.fxDirty) { this.fx.clear(); this.fxDirty = false; }
       return;
@@ -693,6 +743,17 @@ export class Character {
           this.fx.rect(Math.round(p.x), Math.round(p.y), 2, 2).fill({ color: p.c, alpha });
         }
       }
+    }
+
+    // A sandwich in the other hand, a bite missing now and then.
+    if (this.snack) {
+      const o = this.carryOffset();
+      const sx = this.carryingCup ? -o.x - 2 : o.x - 1;
+      const bitten = Math.floor(this.steamT / 3) % 2 === 1;
+      this.fx.rect(sx, o.y - 3, bitten ? 4 : 5, 1).fill(0xe2b56c);
+      this.fx.rect(sx, o.y - 2, bitten ? 4 : 5, 1).fill(0x6fbf4a);
+      this.fx.rect(sx, o.y - 1, bitten ? 4 : 5, 1).fill(0xd8584a);
+      this.fx.rect(sx, o.y, bitten ? 4 : 5, 1).fill(0xe2b56c);
     }
 
     // Carried cup, riding in the hand on the facing side (+ steam).
