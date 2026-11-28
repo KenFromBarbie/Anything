@@ -17,10 +17,11 @@ changed on disk, and runs the floor's check scripts inside it, one at a time.
         change freely). The script's prints come back here; its exit code too.
     python modeleval.py status | stop
 
-The first command starts the service; it stops itself after 20 idle minutes.
+The first command starts the service; it stops itself after 10 idle minutes.
 Commands queue: one evaluation or script runs at a time.
 """
 import contextlib
+import gc
 import copy
 import io
 import json
@@ -36,8 +37,13 @@ import types
 
 HOST = "127.0.0.1"
 PORT = int(os.environ.get("MODELEVAL_PORT", "47861"))
-IDLE_S = 20 * 60
-KEEP_MODELS = 4
+IDLE_S = 10 * 60
+# Results (summaries) are kept for this many models; the meshes themselves,
+# which are what take the memory (four models held 1.5 GB), only for the
+# latest few. An older model's eval still answers from its summary; a script
+# or export that needs its meshes evaluates it again.
+KEEP_MODELS = 16
+KEEP_MESHES = 1
 HERE = os.path.dirname(os.path.abspath(__file__))
 
 
@@ -174,11 +180,12 @@ def _fresh(entry):
     return all((os.path.getmtime(p) if os.path.exists(p) else None) == m for p, m in entry["deps"].items())
 
 
-def _model(path):
-    """The evaluated model, from the cache while none of its files changed."""
+def _model(path, meshes=True):
+    """The evaluated model, from the cache while none of its files changed.
+    With meshes=False a cached summary is enough (its meshes may be gone)."""
     path = os.path.abspath(path)
     entry = _cache.get(path)
-    if entry and _fresh(entry):
+    if entry and _fresh(entry) and (entry["nodes"] is not None or not meshes):
         entry["at"] = time.time()
         return entry, True
     me = _evaluator()
@@ -189,7 +196,18 @@ def _model(path):
     while len(_cache) > KEEP_MODELS:
         oldest = min(_cache, key=lambda k: _cache[k]["at"])
         del _cache[oldest]
+    _drop_meshes()
     return entry, False
+
+
+def _drop_meshes():
+    """Free the meshes of all but the KEEP_MESHES most recently used models."""
+    held = sorted((k for k, e in _cache.items() if e["nodes"] is not None), key=lambda k: _cache[k]["at"], reverse=True)
+    if len(held) <= KEEP_MESHES:
+        return
+    for k in held[KEEP_MESHES:]:
+        _cache[k]["nodes"] = None
+    gc.collect()
 
 
 def _copy_nodes(nodes):
@@ -264,11 +282,11 @@ def _handle(req):
     if cmd == "ping":
         return {"ok": True}
     if cmd == "status":
-        return {"ok": True, "pid": os.getpid(), "models": [{"path": p, "files": len(e["deps"])} for p, e in _cache.items()]}
+        return {"ok": True, "pid": os.getpid(), "models": [{"path": p, "files": len(e["deps"]), "meshes": e["nodes"] is not None} for p, e in _cache.items()]}
     t0 = time.time()
     with _lock:
         if cmd == "eval":
-            entry, cached = _model(req["path"])
+            entry, cached = _model(req["path"], meshes=False)
             return {"ok": True, "cached": cached, "seconds": round(time.time() - t0, 2), "summary": entry["summary"]}
         if cmd == "glb":
             entry, cached = _model(req["path"])

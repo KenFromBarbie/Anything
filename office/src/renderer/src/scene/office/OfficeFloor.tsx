@@ -221,7 +221,16 @@ export function OfficeFloor() {
       observer.disconnect();
     };
   }, []);
-  const layoutKey = useStore((s) => officeLayoutKey(headcountOf(s.agents, viewAspect, s.officeLayout)));
+  const liveLayoutKey = useStore((s) => officeLayoutKey(headcountOf(s.agents, viewAspect, s.officeLayout)));
+  // Rebuild once the team has settled: on a server switch its agents arrive
+  // over a moment, and each new headcount would otherwise rebuild the whole
+  // floor (textures, scene, every character) again.
+  const [layoutKey, setLayoutKey] = useState(liveLayoutKey);
+  useEffect(() => {
+    if (liveLayoutKey === layoutKey) return;
+    const timer = setTimeout(() => setLayoutKey(liveLayoutKey), 600);
+    return () => clearTimeout(timer);
+  }, [liveLayoutKey, layoutKey]);
 
   // Is the floor actually on screen? A fullscreen terminal or file editor covers
   // it completely, and a hidden window shows nothing at all — but the Pixi ticker
