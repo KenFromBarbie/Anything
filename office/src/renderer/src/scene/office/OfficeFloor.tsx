@@ -386,7 +386,7 @@ export function OfficeFloor() {
         // Behind the app's pages the floor is under a wash: 15 frames a
         // second look the same there and leave the main thread to the app.
         // On the Office page it is the page: 60.
-        if (mirrorRole) app.ticker.maxFPS = mode === 'contain' ? 60 : 15;
+        if (mirrorRole) app.ticker.maxFPS = mode === 'contain' ? 0 : 60; // the Office page: the screen's own rate; behind a page: 60
       };
       if (fitHost.__officeFitMode) fitHost.__officeFit(fitHost.__officeFitMode);
       setAgentLocator((id) => {
@@ -2137,7 +2137,7 @@ export function OfficeFloor() {
       // The floor behind Anything's pages (the mirror) is pixel art seen
       // through a wash: 15 frames a second (60 on the Office page, see
       // __officeFit above).
-      if (mirrorRole) app.ticker.maxFPS = fitHost.__officeFitMode === 'contain' ? 60 : 15;
+      if (mirrorRole) app.ticker.maxFPS = fitHost.__officeFitMode === 'contain' ? 0 : 60;
       // init() is async: the floor may already be behind a fullscreen terminal by
       // the time we get here, and app.init() starts the ticker itself.
       if (pausedRef.current) app.ticker.stop();
