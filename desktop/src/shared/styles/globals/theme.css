@@ -432,6 +432,16 @@
   transition: opacity 500ms ease;
 }
 
+/* Opening the Office page, the floor slides into its panel beside the
+ * sidebar (and back out), while it eases from filling the window to showing
+ * all of it (the floor's camera, over the same time): one movement. */
+.office-backdrop-layer:not(.office-backdrop-wash) {
+  transition:
+    left 350ms cubic-bezier(0.2, 0, 0, 1),
+    top 350ms cubic-bezier(0.2, 0, 0, 1),
+    border-top-left-radius 350ms ease;
+}
+
 /* Going to the Office page: the page recedes and fades out while the wash
  * lifts off the background floor, which then comes forward as the Office. */
 [data-buzz-content-surface] {
@@ -511,6 +521,7 @@
 }
 
 @media (prefers-reduced-motion: reduce) {
+  .office-backdrop-layer,
   .office-backdrop-wash,
   [data-buzz-content-surface] {
     transition: none;

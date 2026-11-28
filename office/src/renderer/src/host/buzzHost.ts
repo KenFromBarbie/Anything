@@ -326,6 +326,12 @@ if (mirrorRole) {
       const fitHost = window as unknown as { __officeFit?: (mode: string) => void; __officeFitMode?: string };
       fitHost.__officeFitMode = m.mode;
       fitHost.__officeFit?.(m.mode);
+      // The Office page's shape: the floor is built to it everywhere.
+      const aspect = Number((m as { aspect?: unknown }).aspect);
+      if (aspect > 0 && (window as { __officeFitAspect?: number }).__officeFitAspect !== aspect) {
+        (window as { __officeFitAspect?: number }).__officeFitAspect = aspect;
+        window.dispatchEvent(new Event('office-fit-aspect'));
+      }
     }
     // Clicks on the app's Office page, passed in (this frame stays behind the
     // app, drawn whole; a see-through layer over the page forwards them).

@@ -6,6 +6,8 @@ import { Container } from 'pixi.js';
 // pan toward the selected agent.
 
 const LERP_SPEED = 0.08;
+/** Seconds to ease between filling the view and showing all of the map. */
+const COVER_EASE = 0.35;
 /** Fill the view (cropping) only while the map's shape is within this ratio
  *  of the view's; past it the whole map is shown. */
 const MAX_COVER_CROP = 1.25;
@@ -37,21 +39,24 @@ export class Camera {
    *  kept off screen, in map pixels. */
   private edge: number;
   private readonly coverEdge: number;
+  /** How far between showing it all (0) and filling the view (1) the view
+   *  is: switching eases over COVER_EASE seconds instead of snapping. */
+  private coverMix: number;
 
   constructor(container: Container, options: { cover?: boolean; edge?: number } = {}) {
     this.container = container;
     this.cover = options.cover ?? false;
     this.coverEdge = options.edge ?? 0;
     this.edge = this.cover ? this.coverEdge : 0;
+    this.coverMix = this.cover ? 1 : 0;
   }
 
   /** Switch between filling the view (cropping the edges) and showing the
    *  whole map (the app's Office page, where nothing may be cut off). */
   setCover(on: boolean): void {
-    if (on === this.cover) return;
+    // Eased in update(): the app's Office page opening slides the floor
+    // from filling the window to all of it, not a jump.
     this.cover = on;
-    this.edge = on ? this.coverEdge : 0;
-    this.setViewSize(this.viewWidth, this.viewHeight);
   }
 
   setMapSize(width: number, height: number): void {
@@ -74,8 +79,15 @@ export class Camera {
 
   private getMinZoom(): number {
     if (this.viewWidth === 0 || this.viewHeight === 0) return 1;
-    const width = Math.max(1, this.mapWidth - 2 * this.edge);
-    const height = Math.max(1, this.mapHeight - 2 * this.edge);
+    const all = this.fitZoom(false);
+    const m = this.coverMix;
+    return all + (this.fitZoom(true) - all) * m * m * (3 - 2 * m); // smoothstep
+  }
+
+  private fitZoom(coverOn: boolean): number {
+    const e = coverOn ? this.coverEdge : 0;
+    const width = Math.max(1, this.mapWidth - 2 * e);
+    const height = Math.max(1, this.mapHeight - 2 * e);
     const contain = Math.min(this.viewWidth / width, this.viewHeight / height);
     const cover = Math.max(this.viewWidth / width, this.viewHeight / height);
     // Filling the view crops the map's overflow. The office is built to the
@@ -84,7 +96,7 @@ export class Camera {
     // MAX_COVER_CROP of the map is lost; otherwise show all of it.
     // Showing it all, a sliver of the outer wall may still go, rather than
     // bars beside the floor (it is built to about the view's shape).
-    if (!this.cover) return cover / contain <= 1.05 ? cover : contain;
+    if (!coverOn) return cover / contain <= 1.05 ? cover : contain;
     return cover / contain <= MAX_COVER_CROP ? cover : contain;
   }
 
@@ -114,6 +126,22 @@ export class Camera {
   }
 
   update(dt: number): void {
+    const mixTarget = this.cover ? 1 : 0;
+    if (this.coverMix !== mixTarget) {
+      const step = dt > 0 ? dt / COVER_EASE : 1;
+      const t = this.coverMix + Math.sign(mixTarget - this.coverMix) * step;
+      this.coverMix = mixTarget > this.coverMix ? Math.min(mixTarget, t) : Math.max(mixTarget, t);
+      this.edge = this.coverEdge * this.coverMix;
+      if (!this.manualOverride) {
+        // The fit itself is what moves: follow it exactly.
+        this.targetX = this.mapWidth / 2;
+        this.targetY = this.mapHeight / 2;
+        this.targetZoom = this.getMinZoom();
+        this.currentX = this.targetX;
+        this.currentY = this.targetY;
+        this.currentZoom = this.targetZoom;
+      }
+    }
     this.currentX += (this.targetX - this.currentX) * LERP_SPEED;
     this.currentY += (this.targetY - this.currentY) * LERP_SPEED;
     this.currentZoom += (this.targetZoom - this.currentZoom) * LERP_SPEED;

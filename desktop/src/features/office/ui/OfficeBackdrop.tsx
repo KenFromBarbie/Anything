@@ -128,6 +128,7 @@ export function OfficeBackdrop({ community }: { community?: string }) {
           mode: document.documentElement.hasAttribute("data-office-focus")
             ? "contain"
             : "cover",
+          aspect: officePageAspect(),
         },
         window.location.origin,
       );
@@ -192,9 +193,18 @@ export function OfficeBackdrop({ community }: { community?: string }) {
       attributes: true,
       attributeFilter: ["data-office-focus"],
     });
+    // The Office page's shape changes with the window.
+    let shapeTimer: ReturnType<typeof setTimeout> | undefined;
+    const reshape = () => {
+      clearTimeout(shapeTimer);
+      shapeTimer = setTimeout(sendFit, 300);
+    };
+    window.addEventListener("resize", reshape);
     sendFit();
     return () => {
       window.removeEventListener("message", onMessage);
+      window.removeEventListener("resize", reshape);
+      clearTimeout(shapeTimer);
       observer.disconnect();
       fitObserver.disconnect();
       setMirrorTarget(null);
@@ -299,4 +309,21 @@ function FloorClickLayer({
       }
     />
   );
+}
+
+/** The shape of the Office page's floor panel (beside the rail and the open
+ *  sidebar, under the top bar), wherever the app is: the floor is built to
+ *  it, so opening the Office page doesn't rebuild it. */
+function officePageAspect(): number {
+  const width = (selector: string) =>
+    document.querySelector(selector)?.getBoundingClientRect().width ?? 0;
+  // The Office page closes the sidebar when it opens (OfficeFloorPage), so
+  // its shape is the window less the rail. (Counting the sidebar while it
+  // closes rebuilt the floor a second after the page opened.)
+  const left = width('[data-testid="community-rail"]');
+  const top =
+    document.querySelector('[data-testid="app-top-chrome"]')?.getBoundingClientRect().height ?? 40;
+  const w = window.innerWidth - left;
+  const h = window.innerHeight - top;
+  return w > 0 && h > 0 ? w / h : 0;
 }

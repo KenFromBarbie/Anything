@@ -190,6 +190,15 @@ const CAFE_CHAIR_NUDGE = 5;
 const MONITOR_BACK_GID = 1 + 26 * 16 + 9;
 const CAFE_CHAIR_FRONT_GID = 1 + 16 * 16 + 4;
 
+/** The shape the floor is built to: inside Anything, the app's Office page
+ *  (it says so with each fit), so the floor is the same behind any page and
+ *  opening the Office page doesn't rebuild it; otherwise this view's. */
+function viewAspectOf(host: HTMLElement): number {
+  const pageAspect = (window as { __officeFitAspect?: number }).__officeFitAspect;
+  if (pageAspect && pageAspect > 0) return Math.round(pageAspect * 10) / 10;
+  return aspectBucket(host.clientWidth, host.clientHeight);
+}
+
 /** Agents who already walked in through the door this session. */
 const enteredFloor = new Set<string>();
 
@@ -218,7 +227,7 @@ export function OfficeFloor() {
   useEffect(() => {
     const host = hostRef.current;
     if (!host) return;
-    const measure = () => setViewAspect(aspectBucket(host.clientWidth, host.clientHeight));
+    const measure = () => setViewAspect(viewAspectOf(host));
     measure();
     // Rebuild once the window has stopped changing shape, not on every frame
     // of a drag.
@@ -228,9 +237,15 @@ export function OfficeFloor() {
       timer = setTimeout(measure, 400);
     });
     observer.observe(host);
+    const onAspect = () => {
+      clearTimeout(timer);
+      timer = setTimeout(measure, 400);
+    };
+    window.addEventListener('office-fit-aspect', onAspect);
     return () => {
       clearTimeout(timer);
       observer.disconnect();
+      window.removeEventListener('office-fit-aspect', onAspect);
     };
   }, []);
   const liveLayoutKey = useStore((s) => officeLayoutKey(headcountOf(s.agents, viewAspect, s.officeLayout)));
@@ -320,7 +335,7 @@ export function OfficeFloor() {
     const init = async () => {
       // Load the active theme bundle (falls back to 'office' on a bad/absent bundle).
       const theme = officeTheme === 'office'
-        ? officeThemeFor(headcountOf(useStore.getState().agents, aspectBucket(host.clientWidth, host.clientHeight), useStore.getState().officeLayout))
+        ? officeThemeFor(headcountOf(useStore.getState().agents, viewAspectOf(host), useStore.getState().officeLayout))
         : await loadTheme(officeTheme);
       await app.init({
         background: hexNum(theme.palette.background),
@@ -562,6 +577,48 @@ export function OfficeFloor() {
         if (!mapRenderer.isWalkable(t.x + 1, t.y)) return 'right';
         return 'up'; // open-floor overflow seat — no desk, just face away
       };
+
+      // Each executive's desk is a private glass cabin: a pane on each side
+      // of the desk and chair, one behind, and a front with a door at the
+      // chair. The desk already blocks the cabin's floor but for the chair, so
+      // the panes only draw what the paths already are.
+      {
+        const ts = mapRenderer.tileSize;
+        for (const i of staffSeats) {
+          const seat = seatTiles[i];
+          if (!seat || facingForSeat(seat) !== 'up') continue;
+          const x0 = (seat.x - 1) * ts;
+          const x1 = (seat.x + 2) * ts;
+          const y0 = (seat.y - 3) * ts + 4;
+          const y1 = (seat.y + 1) * ts;
+          const door = { a: seat.x * ts - 1, b: (seat.x + 1) * ts + 1 };
+          const glass = { color: 0xbfe6f2, alpha: 0.22 };
+          const rim = { color: 0xffffff, alpha: 0.75 };
+          const frame = { color: 0x5b6b75, alpha: 0.9 };
+          // The back pane and the sides, behind whoever sits there.
+          const back = new Graphics();
+          back.eventMode = 'none';
+          back.rect(x0, y0, x1 - x0, 2).fill(frame);
+          back.rect(x0, y0, 2, y1 - y0).fill(frame);
+          back.rect(x1 - 2, y0, 2, y1 - y0).fill(frame);
+          back.rect(x0 + 2, y0 + 2, 1, y1 - y0 - 2).fill(rim);
+          back.rect(x1 - 3, y0 + 2, 1, y1 - y0 - 2).fill(rim);
+          back.zIndex = y0;
+          charLayer.addChild(back);
+          // The front: glass to either side of the door, in front of them.
+          const front = new Graphics();
+          front.eventMode = 'none';
+          for (const [a, b2] of [[x0, door.a], [door.b, x1]] as const) {
+            front.rect(a, y1 - 10, b2 - a, 10).fill(glass);
+            front.rect(a, y1 - 10, b2 - a, 1).fill(rim);
+            front.rect(a, y1 - 1, b2 - a, 2).fill(frame);
+          }
+          front.rect(door.a - 1, y1 - 12, 2, 13).fill(frame); // door posts
+          front.rect(door.b - 1, y1 - 12, 2, 13).fill(frame);
+          front.zIndex = y1 + 1;
+          charLayer.addChild(front);
+        }
+      }
 
       // The desks facing away from the viewer get a proper chair, the same
       // whether anyone sits in it: drawn over the stool in the sheet, in
