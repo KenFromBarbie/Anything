@@ -56,7 +56,7 @@ export function DashboardScreen() {
     queryKey: ["dashboard-feeds", companies.list.map((c) => c.id).join(","), me.data?.pubkey],
     enabled: !!me.data?.pubkey && companies.list.length > 0,
     queryFn: () =>
-      Promise.all(companies.list.map((c) => fetchCompanyFeed(c, me.data!.pubkey))),
+      Promise.all(companies.list.map((c) => fetchCompanyFeed(c, me.data?.pubkey ?? ""))),
     refetchInterval: REFRESH_MS,
   });
   const stats = useQuery({

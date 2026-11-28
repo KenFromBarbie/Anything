@@ -77,7 +77,9 @@ function AgentWindowPanel({
   const [minimized, setMinimized] = React.useState(false);
   const body = React.useRef<HTMLDivElement>(null);
 
-  // Keep the program's window over the panel's body.
+  // Keep the program's window over the panel's body (re-placed whenever the
+  // panel moves, resizes, or is maximised/minimised).
+  // biome-ignore lint/correctness/useExhaustiveDependencies: the panel's state are the triggers
   React.useLayoutEffect(() => {
     const el = body.current;
     const place = () => {
@@ -151,6 +153,7 @@ function AgentWindowPanel({
       data-testid="agent-window"
       style={style}
     >
+      {/* biome-ignore lint/a11y/noStaticElementInteractions: the drag handle (its buttons are the keyboard way in) */}
       <div
         className="flex h-9 shrink-0 cursor-grab select-none items-center gap-2 bg-background px-3 text-xs active:cursor-grabbing"
         onDoubleClick={() => setMaximized((m) => !m)}

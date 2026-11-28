@@ -89,7 +89,10 @@ export function TvWindow() {
     void listen<{ id: string; url: string; title: string }>("tv", (event) => {
       const { id, url, title } = event.payload;
       setTabs((list) => list.map((t) => (t.id === id ? { ...t, url, title: title || t.title } : t)));
-    }).then((unlisten) => (gone ? unlisten() : (stop = unlisten)));
+    }).then((unlisten) => {
+      if (gone) unlisten();
+      else stop = unlisten;
+    });
     return () => {
       gone = true;
       stop?.();
@@ -112,7 +115,10 @@ export function TvWindow() {
     void listen<{ from: string; url: string }>("tv-new-tab", (event) => {
       addTab(event.payload.url);
       setScreenApp("browser");
-    }).then((unlisten) => (gone ? unlisten() : (stop = unlisten)));
+    }).then((unlisten) => {
+      if (gone) unlisten();
+      else stop = unlisten;
+    });
     return () => {
       gone = true;
       stop?.();
@@ -170,6 +176,7 @@ export function TvWindow() {
   }, [allPages, showing]);
 
   const tab = tabs.find((t) => t.id === current) ?? null;
+  // biome-ignore lint/correctness/useExhaustiveDependencies: a new tab or address resets the bar
   React.useEffect(() => setAddress(tab?.url ?? ""), [tab?.id, tab?.url]);
 
   const closeTab = (id: string) => {
@@ -198,9 +205,22 @@ export function TvWindow() {
     setOn(false);
   };
 
+  // Escape turns it off, like clicking the backdrop.
+  const turnOffRef = React.useRef(turnOff);
+  turnOffRef.current = turnOff;
+  React.useEffect(() => {
+    if (!on) return;
+    const onKey = (e: KeyboardEvent) => {
+      if (e.key === "Escape") turnOffRef.current();
+    };
+    window.addEventListener("keydown", onKey);
+    return () => window.removeEventListener("keydown", onKey);
+  }, [on]);
+
   if (!on) return null;
   const app = APPS.find((a) => a.id === screenApp);
   return (
+    // biome-ignore lint/a11y/useKeyWithClickEvents lint/a11y/noStaticElementInteractions: clicking the dim backdrop turns it off; Escape does too (below)
     <div
       className="fixed inset-0 z-[70] flex items-center justify-center bg-black/45"
       data-testid="tv"
