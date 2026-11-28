@@ -529,7 +529,9 @@ function loadPersistedAgents(): Agent[] {
       ...a,
       progress: 0,
       status: 'idle',
-      action: 'reconnecting…',
+      // Idle until its terminal says otherwise ("reconnecting…" stayed up
+      // on every agent that had nothing new to say after a restart).
+      action: 'idle',
       currentStation: 'desk',
       carrying: undefined,
       recentTextTs: Date.now(),

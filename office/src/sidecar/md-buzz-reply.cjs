@@ -9,6 +9,8 @@
  *   buzz-reply --reply-to <event id> --in-thread --text-file reply.md   (answer in a thread, when the owner asked for one)
  *   echo "reply" | buzz-reply --reply-to <event id>
  *   buzz-post --channel general --text-file message.md     (new conversation)
+ *   buzz-post --channel hull-design --create "Hull lines and stability" --text-file first.md
+ *                                   (open a new channel, with its purpose, and post its first message)
  *   buzz-history --channel general [--limit 100] [--before <unix time>]  (read a channel)
  *   buzz-history --thread <event id>                        (read a thread)
  *   buzz-show --file deck.pptx --title "Deck" --preview deck.pdf  (the app's Artifacts page)
@@ -73,7 +75,8 @@ async function readText() {
     ? { channel, thread, limit: arg('--limit'), before: arg('--before'), as }
     : show ? { file: arg('--file'), dir: arg('--dir'), entry: arg('--entry'), url: arg('--url'), title: arg('--title'), preview: arg('--preview'), note: arg('--note'), versionOf: arg('--version-of'), course: arg('--course'), as }
       : browse ? { op: browseOp, url: arg('--open'), as }
-        : replyTo ? { replyTo, text, as, inChannel, inThread } : { channel, text, as });
+        : replyTo ? { replyTo, text, as, inChannel, inThread }
+          : { channel, text, as, create: process.argv.includes('--create'), purpose: arg('--create') });
   const req = http.request({
     host: '127.0.0.1',
     port: config.port,

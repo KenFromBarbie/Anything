@@ -308,8 +308,8 @@ export function officeThemeFor(headcount: Headcount): ThemeConfig {
     cafeSeatNames: built.cafeSeatNames,
     coffee: {
       ...OFFICE_THEME.coffee,
-      trayTile: at(OFFICE_THEME.coffee.trayTile),
-      trayStand: at(OFFICE_THEME.coffee.trayStand),
+      trayTile: built.coffeeTray?.tile ?? at(OFFICE_THEME.coffee.trayTile),
+      trayStand: built.coffeeTray?.stand ?? at(OFFICE_THEME.coffee.trayStand),
       machineStand: at(OFFICE_THEME.coffee.machineStand),
       sinkTile: at(OFFICE_THEME.coffee.sinkTile),
       sinkStand: at(OFFICE_THEME.coffee.sinkStand),

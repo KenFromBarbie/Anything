@@ -344,6 +344,18 @@ export function OfficeFloor() {
       // Inside the app the floor fills the window, its empty outer ring of tiles
       // kept off screen.
       const camera = new Camera(world, { cover: hostedInBuzz, edge: mapRenderer.tileSize });
+      // The app's Office page shows the whole floor (nothing cut off at the
+      // sides); as the app's background it fills the window.
+      const fitHost = window as unknown as { __officeFit?: (mode: string) => void; __officeFitMode?: string };
+      fitHost.__officeFit = (mode) => {
+        fitHost.__officeFitMode = mode;
+        camera.setCover(hostedInBuzz && mode !== 'contain');
+        // Behind the app's pages the floor is under a wash: 15 frames a
+        // second look the same there and leave the main thread to the app.
+        // On the Office page it is the page: 60.
+        if (mirrorRole) app.ticker.maxFPS = mode === 'contain' ? 60 : 15;
+      };
+      if (fitHost.__officeFitMode) fitHost.__officeFit(fitHost.__officeFitMode);
       setAgentLocator((id) => {
         const rt = runtimes.get(id);
         if (!rt) return null;
@@ -2028,8 +2040,9 @@ export function OfficeFloor() {
       };
       app.ticker.add(onTick);
       // The floor behind Anything's pages (the mirror) is pixel art seen
-      // through panels: 30 frames a second looks the same and halves its cost.
-      if (mirrorRole) app.ticker.maxFPS = 30;
+      // through a wash: 15 frames a second (60 on the Office page, see
+      // __officeFit above).
+      if (mirrorRole) app.ticker.maxFPS = fitHost.__officeFitMode === 'contain' ? 60 : 15;
       // init() is async: the floor may already be behind a fullscreen terminal by
       // the time we get here, and app.init() starts the ticker itself.
       if (pausedRef.current) app.ticker.stop();

@@ -16,7 +16,7 @@ import { isRestoring, lastRestoreNote, onRestoreChange, restoreFromHost, restore
 import { openQuestion, parseTasks, type HiveTask, type HumanQA } from '@/components/TasksKanban';
 import { acquireTerminal, disposeTerminal } from '@/components/terminalPool';
 import { sectionOps } from '@/host/buzzSectionsApi';
-import { OFFICE_CAST, DEFAULT_CHARACTER, paintCastPortrait, type OfficeCharacterName } from '@/scene/office/cast';
+import { OFFICE_CAST, DEFAULT_CHARACTER, lookFor, paintCastPortrait, type OfficeCharacterName } from '@/scene/office/cast';
 import { PORTRAIT_H, PORTRAIT_W } from '@/scene/office/portraitArt';
 import type { AccentColorName } from '@/design/tokens';
 import {
@@ -489,6 +489,18 @@ const ops: Record<string, Op> = {
     useStore.getState().archiveAgent(agent.id);
     return true;
   },
+
+  /** Every agent's floor headshot (PNG data URL), by name: the app shows it
+   *  as their profile picture wherever they have none of their own. */
+  'agents.portraits': async () => ({
+    portraits: await Promise.all(
+      useStore.getState().agents.map(async (a) => ({
+        name: a.name,
+        // The look the floor draws them with (see lookFor).
+        portrait: await castPortrait(lookFor(a) as OfficeCharacterName),
+      })),
+    ),
+  }),
 
   // ── Hiring and editing agents (Buzz's Add agent / Edit agent dialogs) ─────
 

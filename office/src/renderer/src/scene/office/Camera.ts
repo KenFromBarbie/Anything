@@ -32,15 +32,26 @@ export class Camera {
 
   /** Fill the view, cropping the map's edges, instead of showing all of it
    *  with bars at the sides (the floor inside Anything). */
-  private readonly cover: boolean;
+  private cover: boolean;
   /** In cover mode, how much of the map's edge (its empty outer ring) is
    *  kept off screen, in map pixels. */
-  private readonly edge: number;
+  private edge: number;
+  private readonly coverEdge: number;
 
   constructor(container: Container, options: { cover?: boolean; edge?: number } = {}) {
     this.container = container;
     this.cover = options.cover ?? false;
-    this.edge = this.cover ? (options.edge ?? 0) : 0;
+    this.coverEdge = options.edge ?? 0;
+    this.edge = this.cover ? this.coverEdge : 0;
+  }
+
+  /** Switch between filling the view (cropping the edges) and showing the
+   *  whole map (the app's Office page, where nothing may be cut off). */
+  setCover(on: boolean): void {
+    if (on === this.cover) return;
+    this.cover = on;
+    this.edge = on ? this.coverEdge : 0;
+    this.setViewSize(this.viewWidth, this.viewHeight);
   }
 
   setMapSize(width: number, height: number): void {

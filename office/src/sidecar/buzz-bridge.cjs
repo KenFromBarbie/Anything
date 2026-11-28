@@ -1474,6 +1474,7 @@ ${String(ev.content ?? '').slice(0, 2000)}`,
         ? [`The owner's notes for every server (standing preferences and rules; follow them): ${this.globalMemoryPath()}`]
         : []),
       `You can post in any channel (by name or id; you join it if needed): ${this.postCommand()} --channel <name> --text-file "<file>"`,
+      `A channel that doesn't exist yet: open it with its purpose and first post: ${this.postCommand()} --channel <new-name> --create "<purpose>" --text-file "<file>"`,
       `When you make something for the owner (a deck, document, video, image, a site), show it on the app's Create page: ${this.showCommand()} --file "<path>" --title "<what it is>" (add --preview "<pdf>" for a PPTX/DOCX; --dir "<folder>" for a site, never a localhost --url).`,
       `Open a web page in the app's Browser for the owner, or read back what it shows: ${this.browseCommand()} --open <url> | --read | --back | --reload`,
       `You can read any channel's history (newest 50; --limit up to ${HISTORY_MAX}, --before <older> pages back, --thread <event id> reads a thread): ${this.historyCommand()} --channel <name>`,
@@ -1572,8 +1573,23 @@ ${String(ev.content ?? '').slice(0, 2000)}`,
     if (!wanted) return [400, { ok: false, error: '--channel <name or id> is required' }];
     const channels = await this.run(['channels', 'list'], undefined, who);
     const list = Array.isArray(channels) ? channels : [];
-    const c = list.find((x) => x.channel_id === wanted) ?? list.find((x) => x.name === wanted && x.name !== 'DM');
-    if (!c) return [404, { ok: false, error: `no channel "${wanted}"` }];
+    let c = list.find((x) => x.channel_id === wanted) ?? list.find((x) => x.name === wanted && x.name !== 'DM');
+    // --create: the CEO (or an executive) opens the channels the work needs;
+    // the app doesn't make them up front.
+    if (!c && msg.create) {
+      const name = wanted.toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-+|-+$/g, '').slice(0, 60);
+      if (!name) return [400, { ok: false, error: 'a channel name is required' }];
+      const purpose = typeof msg.purpose === 'string' && !msg.purpose.startsWith('--') ? msg.purpose.trim().slice(0, 300) : '';
+      const created = await this.run(['channels', 'create', '--name', name, '--type', 'stream', '--visibility', 'open', ...(purpose ? ['--description', purpose] : [])], undefined, who);
+      const id = created?.channel_id ?? created?.id;
+      c = id ? { channel_id: id, name } : null;
+      if (!c) {
+        const again = await this.run(['channels', 'list'], undefined, who);
+        c = (Array.isArray(again) ? again : []).find((x) => x.name === name) ?? null;
+      }
+      if (!c) return [502, { ok: false, error: `could not create "${name}"` }];
+    }
+    if (!c) return [404, { ok: false, error: `no channel "${wanted}" (add --create "<purpose>" to open it)` }];
     await this.run(['channels', 'join', '--channel', c.channel_id], undefined, who).catch(() => {});
     const r = await this.run(['messages', 'send', '--channel', c.channel_id, '--content', '-', ...this.mentionArgs(text, who)], text, who);
     if (r?.event_id) {

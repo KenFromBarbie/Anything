@@ -322,6 +322,11 @@ if (mirrorRole) {
       post({ type: 'agent-anchor', id: m.id, at: locateAgent(m.id) });
     }
     if (m.type === 'track-agent') trackAgent(typeof m.id === 'string' ? m.id : null);
+    if (m.type === 'fit' && typeof m.mode === 'string') {
+      const fitHost = window as unknown as { __officeFit?: (mode: string) => void; __officeFitMode?: string };
+      fitHost.__officeFitMode = m.mode;
+      fitHost.__officeFit?.(m.mode);
+    }
     // Clicks on the app's Office page, passed in (this frame stays behind the
     // app, drawn whole; a see-through layer over the page forwards them).
     // The mouse wheel on the app's Office page: zoom the floor where it points.

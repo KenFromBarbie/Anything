@@ -87,12 +87,16 @@ const WALL_FACE = luma(hex(0xffffff));
 
 /** What each layer's shades become in the app's colours. */
 export function themeShades(t: AppTheme) {
-  const tile = t.sidebar;
+  // In a dark theme the floor is lifted a little off the page colour (the
+  // daytime furniture sat on near-black) and the walls keep the light theme's
+  // look, dimmed: light tops with dark outlines. Grey faces with near-black
+  // edges read as flat blocks, not walls.
+  const tile = t.dark ? mix(t.sidebar, t.foreground, 0.1) : t.sidebar;
   return {
     floorTile: tile,
-    floorLine: mix(tile, t.foreground, t.dark ? 0.06 : 0.08),
-    wallFace: t.dark ? mix(t.background, t.foreground, 0.2) : t.card,
-    wallEdge: t.dark ? mix(t.background, [0, 0, 0], 0.35) : mix(t.foreground, t.background, 0.15),
+    floorLine: mix(tile, t.foreground, t.dark ? 0.07 : 0.08),
+    wallFace: t.dark ? mix(t.background, t.foreground, 0.62) : t.card,
+    wallEdge: t.dark ? mix(t.background, [0, 0, 0], 0.55) : mix(t.foreground, t.background, 0.15),
   };
 }
 
