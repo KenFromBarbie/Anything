@@ -1,4 +1,5 @@
 import { accentClasses } from "@/features/office/lib/agentAccent";
+import { useAgentPortrait } from "@/features/office/lib/agentPortraits";
 import {
   agentStatus,
   compactTokens,
@@ -8,7 +9,8 @@ import type { OfficeAgent } from "@/features/office/lib/officeLink";
 import { cn } from "@/shared/lib/cn";
 import { Badge } from "@/shared/ui/badge";
 
-/** An Office agent's avatar: their initial in their accent color. */
+/** An Office agent's avatar: their floor headshot on their accent color
+ *  (their initial until the Office has drawn it). */
 export function AgentAvatar({
   agent,
   size = "md",
@@ -16,18 +18,28 @@ export function AgentAvatar({
   agent: Pick<OfficeAgent, "name" | "accent">;
   size?: "sm" | "md" | "lg";
 }) {
+  const portrait = useAgentPortrait(agent.name);
   return (
     <span
       aria-hidden="true"
       className={cn(
-        "inline-flex shrink-0 items-center justify-center rounded-full font-semibold",
+        "inline-flex shrink-0 items-center justify-center overflow-hidden rounded-full font-semibold",
         accentClasses(agent.accent).solid,
         size === "sm" && "h-6 w-6 text-xs",
         size === "md" && "h-10 w-10 text-base",
         size === "lg" && "h-12 w-12 text-lg",
       )}
     >
-      {agent.name.trim().charAt(0).toUpperCase() || "?"}
+      {portrait ? (
+        <img
+          alt=""
+          className="h-full w-full object-cover object-top [image-rendering:pixelated]"
+          draggable={false}
+          src={portrait}
+        />
+      ) : (
+        agent.name.trim().charAt(0).toUpperCase() || "?"
+      )}
     </span>
   );
 }

@@ -17,6 +17,7 @@ import {
   planFromDraft,
   type ServerPlan,
   startingPrompt,
+  serverName,
 } from "@/features/communities/lib/serverPlan";
 import { savePendingSetup } from "@/features/communities/lib/serverSetup";
 import { callOffice } from "@/features/office/lib/officeLink";
@@ -94,7 +95,7 @@ export function LocalServerCreateForm({
   // can't, a template stands in and the owner is told why.
   const toPlan = async (event: React.FormEvent) => {
     event.preventDefault();
-    if (!name.trim() || planning) return;
+    if ((!name.trim() && !purpose.trim()) || planning) return;
     const pending = link.trim() ? [...links, link.trim()] : links;
     setPlanning(true);
     setPlanNote(null);
@@ -107,10 +108,18 @@ export function LocalServerCreateForm({
         links: pending,
       });
       setPlan(
-        planFromDraft(name.trim(), purpose.trim(), draft, files, pending),
+        planFromDraft(
+          serverName(name, purpose, draft),
+          purpose.trim(),
+          draft,
+          files,
+          pending,
+        ),
       );
     } catch (e) {
-      setPlan(draftPlan(name.trim(), purpose.trim(), files, pending));
+      setPlan(
+        draftPlan(serverName(name, purpose), purpose.trim(), files, pending),
+      );
       setPlanNote(
         `Claude couldn't draft this one (${e instanceof Error ? e.message : String(e)}), so this is a general starting point. Edit it to fit.`,
       );
@@ -136,6 +145,10 @@ export function LocalServerCreateForm({
 
   const create = async () => {
     if (!plan || busy) return;
+    if (!plan.name.trim()) {
+      setError("Give the server a name.");
+      return;
+    }
     setBusy(true);
     setError(null);
     try {
@@ -163,6 +176,7 @@ export function LocalServerCreateForm({
         prompt,
         relayUrl: created.relayUrl,
         workFolder,
+        ceoMakesChannels: true,
         done: {},
       });
       onCreated(created.relayUrl, created.name);
@@ -208,13 +222,17 @@ export function LocalServerCreateForm({
           className="grid gap-1.5 text-sm font-medium"
           htmlFor="local-server-name"
         >
-          Name
+          <span>
+            Name{" "}
+            <span className="font-normal text-muted-foreground">
+              (optional)
+            </span>
+          </span>
           <Input
-            autoFocus
             id="local-server-name"
             maxLength={60}
             onChange={(event) => setName(event.target.value)}
-            placeholder="e.g. Race Cafe"
+            placeholder="Leave empty to name it from the work"
             value={name}
           />
         </label>
@@ -224,6 +242,7 @@ export function LocalServerCreateForm({
         >
           What's the work?
           <Textarea
+            autoFocus
             className="min-h-28"
             id="local-server-purpose"
             onChange={(event) => setPurpose(event.target.value)}
@@ -301,7 +320,10 @@ export function LocalServerCreateForm({
           <Button onClick={onCancel} type="button" variant="ghost">
             Cancel
           </Button>
-          <Button disabled={!name.trim() || planning} type="submit">
+          <Button
+            disabled={(!name.trim() && !purpose.trim()) || planning}
+            type="submit"
+          >
             {planning ? <Loader2 className="animate-spin" /> : null}
             {planning ? "Planning the setup…" : "Next: the setup"}
           </Button>
@@ -320,6 +342,21 @@ export function LocalServerCreateForm({
           {planNote}
         </p>
       ) : null}
+
+      <label
+        className="grid gap-1.5 text-sm font-medium"
+        htmlFor="local-server-plan-name"
+      >
+        Name
+        <Input
+          id="local-server-plan-name"
+          maxLength={60}
+          onChange={(event) =>
+            edit((p) => ({ ...p, name: event.target.value }))
+          }
+          value={plan.name}
+        />
+      </label>
 
       <Section
         hint="Standing roles with an office each. They split up the CEO's requests and hire floor workers."
@@ -389,131 +426,10 @@ export function LocalServerCreateForm({
         </div>
       </Section>
 
-      <Section
-        hint="Named after this work's streams and deliverables."
-        onAdd={() =>
-          edit((p) => ({
-            ...p,
-            channels: [...p.channels, { name: "", purpose: "" }],
-          }))
-        }
-        title="Channels"
-      >
-        <List>
-          {plan.channels.map((channel, index) => (
-            <ListRow
-              // biome-ignore lint/suspicious/noArrayIndexKey: rows are edited in place
-              key={index}
-              onRemove={() =>
-                edit((p) => ({
-                  ...p,
-                  channels: p.channels.filter((_, i) => i !== index),
-                }))
-              }
-              removeLabel={`Remove #${channel.name || "channel"}`}
-            >
-              <div className="flex min-w-0 items-baseline sm:w-56 sm:shrink-0">
-                <span className="pl-1.5 text-sm text-muted-foreground">#</span>
-                <textarea
-                  aria-label="Channel name"
-                  className={`${GHOST_FIELD} resize-none break-all text-sm font-medium [field-sizing:content]`}
-                  onChange={(event) =>
-                    edit((p) => ({
-                      ...p,
-                      channels: p.channels.map((c, i) =>
-                        i === index ? { ...c, name: event.target.value } : c,
-                      ),
-                    }))
-                  }
-                  placeholder="channel-name"
-                  rows={1}
-                  value={channel.name}
-                />
-              </div>
-              <textarea
-                aria-label="What it's for"
-                className={`${GHOST_FIELD} flex-1 resize-none text-sm text-muted-foreground [field-sizing:content]`}
-                onChange={(event) =>
-                  edit((p) => ({
-                    ...p,
-                    channels: p.channels.map((c, i) =>
-                      i === index ? { ...c, purpose: event.target.value } : c,
-                    ),
-                  }))
-                }
-                placeholder="What it's for"
-                rows={1}
-                value={channel.purpose}
-              />
-            </ListRow>
-          ))}
-        </List>
-      </Section>
-
-      <Section
-        hint="Optional first posts that get the work going."
-        onAdd={() =>
-          edit((p) => ({
-            ...p,
-            threads: [
-              ...p.threads,
-              { channel: p.channels[0]?.name ?? "general", title: "" },
-            ],
-          }))
-        }
-        title="Starter threads"
-      >
-        <List>
-          {plan.threads.map((thread, index) => (
-            <ListRow
-              // biome-ignore lint/suspicious/noArrayIndexKey: rows are edited in place
-              key={index}
-              onRemove={() =>
-                edit((p) => ({
-                  ...p,
-                  threads: p.threads.filter((_, i) => i !== index),
-                }))
-              }
-              removeLabel="Remove this thread"
-            >
-              <textarea
-                aria-label="Thread"
-                className={`${GHOST_FIELD} flex-1 resize-none text-sm [field-sizing:content]`}
-                onChange={(event) =>
-                  edit((p) => ({
-                    ...p,
-                    threads: p.threads.map((t, i) =>
-                      i === index ? { ...t, title: event.target.value } : t,
-                    ),
-                  }))
-                }
-                placeholder="What the first post asks or sets out"
-                rows={1}
-                value={thread.title}
-              />
-              <select
-                aria-label="Channel"
-                className="h-7 max-w-full shrink-0 self-start truncate rounded-full border-0 bg-foreground/5 px-2.5 text-xs text-muted-foreground outline-none hover:bg-foreground/10 focus-visible:ring-2 focus-visible:ring-ring sm:max-w-44"
-                onChange={(event) =>
-                  edit((p) => ({
-                    ...p,
-                    threads: p.threads.map((t, i) =>
-                      i === index ? { ...t, channel: event.target.value } : t,
-                    ),
-                  }))
-                }
-                value={thread.channel}
-              >
-                {plan.channels.map((c) => (
-                  <option key={c.name} value={c.name}>
-                    #{c.name}
-                  </option>
-                ))}
-              </select>
-            </ListRow>
-          ))}
-        </List>
-      </Section>
+      <p className="text-xs text-muted-foreground">
+        The CEO opens the channels and their first threads himself once he
+        starts, from the plan above.
+      </p>
 
       <Section title="Work folder">
         <div className="flex min-w-0 items-center gap-3 rounded-xl border border-border/60 bg-muted/30 p-3">
@@ -618,31 +534,6 @@ function Section({
       </div>
       {children}
     </section>
-  );
-}
-
-function List({ children }: { children: React.ReactNode }) {
-  return (
-    <div className="min-w-0 divide-y divide-border/60 overflow-hidden rounded-xl border border-border/60 bg-muted/30">
-      {children}
-    </div>
-  );
-}
-
-function ListRow({
-  children,
-  onRemove,
-  removeLabel,
-}: {
-  children: React.ReactNode;
-  onRemove: () => void;
-  removeLabel: string;
-}) {
-  return (
-    <div className="group relative flex min-w-0 flex-col gap-1 px-2 py-2 pr-9 sm:flex-row sm:items-start sm:gap-3">
-      {children}
-      <RemoveButton label={removeLabel} onClick={onRemove} />
-    </div>
   );
 }
 

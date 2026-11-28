@@ -455,6 +455,64 @@
   opacity: 0 !important;
 }
 
+/* With the wash gone on the Office page, the sidebar and server rail would be
+ * fully clear over the floor; they keep a translucent coat of their own. */
+:root[data-office-backdrop][data-office-focus] [data-testid="app-sidebar"],
+:root[data-office-backdrop][data-office-focus] [data-testid="settings-sidebar"],
+:root[data-office-backdrop][data-office-focus]
+  [data-testid="community-rail"].bg-sidebar {
+  background-color: hsl(var(--sidebar-background) / 0.9);
+}
+
+/* …and the top bar above the sidebar (or above the server rail alone, when the
+ * sidebar is collapsed) gets the same coat, so they read as one panel up to
+ * the window's top edge. */
+:root[data-office-backdrop][data-office-focus]
+  [class*="sidebar-wrapper"]:has([data-testid="community-rail"].bg-sidebar)
+  [data-testid="app-top-chrome"]::before,
+:root[data-office-backdrop][data-office-focus]
+  [class*="sidebar-wrapper"]:has([data-state="expanded"][data-side="left"])
+  [data-testid="app-top-chrome"]::before {
+  content: "";
+  position: absolute;
+  inset: 0 auto 0 0;
+  width: 3.5rem;
+  z-index: -1;
+  pointer-events: none;
+  background-color: hsl(var(--sidebar-background) / 0.9);
+}
+:root[data-office-backdrop][data-office-focus]
+  [class*="sidebar-wrapper"]:has([data-state="expanded"][data-side="left"])
+  [data-testid="app-top-chrome"]::before {
+  width: var(--sidebar-width);
+}
+
+/* On the Office page the floor is a panel inset beside the server rail (and
+ * the open sidebar) and under the top bar, like the other pages' content,
+ * instead of running under them, so nothing on it is cut off. */
+:root[data-office-backdrop][data-office-focus]:has(
+    [data-testid="community-rail"].bg-sidebar
+  )
+  .office-backdrop-layer {
+  left: 3.5rem;
+  top: var(--buzz-top-chrome-height, 40px);
+  border-top-left-radius: 12px;
+  box-shadow: 0 0 0 1px hsl(var(--border) / 0.7);
+}
+/* The top bar runs the whole width over it, in the rail's coat. */
+:root[data-office-backdrop][data-office-focus]
+  [class*="sidebar-wrapper"]:has([data-testid="community-rail"].bg-sidebar)
+  [data-testid="app-top-chrome"]::before {
+  width: 100%;
+}
+:root[data-office-backdrop][data-office-focus]:has(
+    [data-state="expanded"][data-side="left"] [data-testid="app-sidebar"]
+  )
+  .office-backdrop-layer {
+  /* The rail (3.5rem) and the sidebar beside it. */
+  left: calc(3.5rem + var(--sidebar-width, 300px));
+}
+
 @media (prefers-reduced-motion: reduce) {
   .office-backdrop-wash,
   [data-buzz-content-surface] {
@@ -1150,4 +1208,18 @@
   .app-mark-loading {
     animation: none;
   }
+}
+
+/*
+ * Performance: with the Office floor redrawing behind the app, every
+ * backdrop blur over it is recomputed on every frame. Measured idle on the
+ * Agents page, the blurs kept the main thread about 58% busy, against 23%
+ * without them. Over the floor, panels keep their translucent tint and drop
+ * the blur.
+ */
+:root[data-office-backdrop] *,
+:root[data-office-backdrop] *::before,
+:root[data-office-backdrop] *::after {
+  -webkit-backdrop-filter: none !important;
+  backdrop-filter: none !important;
 }

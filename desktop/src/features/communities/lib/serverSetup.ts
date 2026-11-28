@@ -23,6 +23,8 @@ const KEY = "anything.server-setup";
 export type PendingSetup = ServerPlan & {
   relayUrl: string;
   workFolder: string;
+  /** The CEO opens the channels himself (setups from this build on). */
+  ceoMakesChannels?: boolean;
   done: {
     channels?: boolean;
     threads?: boolean;
@@ -104,11 +106,18 @@ export function useServerSetupRunner(relayUrl: string | undefined): void {
   const failed = React.useRef(false);
   const [phase, setPhase] = React.useState(0);
 
-  // Relay side: channels, then a first message per starter thread.
+  // Relay side: nothing any more. The CEO opens the channels and their first
+  // threads himself (his starting prompt says so), so the app goes straight
+  // to hiring the team. Setups saved by an older build still have channels
+  // to make; those are made as before.
   React.useEffect(() => {
     if (!relayUrl || !isSuccess || failed.current) return;
     const pending = loadAll().find((s) => sameRelay(s.relayUrl, relayUrl));
-    if (!pending || (pending.done.channels && pending.done.threads)) {
+    if (
+      !pending ||
+      pending.ceoMakesChannels ||
+      (pending.done.channels && pending.done.threads)
+    ) {
       if (pending) setPhase(1);
       return;
     }
@@ -201,7 +210,9 @@ export function useServerSetupRunner(relayUrl: string | undefined): void {
         }
         update(relayUrl, () => null);
         toast.success(
-          `${setup.name} is set up: ${setup.channels.length} channels, ${setup.agents.length} executives, and the CEO has the plan.`,
+          setup.ceoMakesChannels
+            ? `${setup.name} is set up: ${setup.agents.length} executives are hired and the CEO has the plan. He opens the channels next.`
+            : `${setup.name} is set up: ${setup.channels.length} channels, ${setup.agents.length} executives, and the CEO has the plan.`,
         );
       } catch (error) {
         failed.current = true;

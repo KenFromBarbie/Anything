@@ -1,5 +1,6 @@
 import * as React from "react";
 
+import { useAgentPortrait } from "@/features/office/lib/agentPortraits";
 import { avatarSourceUrlForShape } from "@/features/profile/ui/ProfileAvatarEditor.utils";
 import { parseAnimatedAvatarUrl } from "@/shared/lib/animatedAvatar";
 import { cn } from "@/shared/lib/cn";
@@ -75,11 +76,14 @@ export function UserAvatar({
   // the animation.
   const animated = parseAnimatedAvatarUrl(shapedAvatarUrl);
   const [isHovered, setIsHovered] = React.useState(false);
+  // An Office agent without a picture of its own shows its floor headshot.
+  const portrait = useAgentPortrait(avatarUrl ? null : displayName);
   const src = animated
     ? rewriteRelayUrl(isHovered ? animated.animationUrl : animated.posterUrl)
     : shapedAvatarUrl
       ? rewriteRelayUrl(shapedAvatarUrl)
-      : null;
+      : portrait;
+  const isPortrait = !shapedAvatarUrl && !!portrait;
   const radiusClass =
     resolvedShape === "squircle" ? "rounded-squircle" : "rounded-full";
 
@@ -101,7 +105,12 @@ export function UserAvatar({
       {src ? (
         <AvatarImage
           alt={`${displayName} avatar`}
-          className={cn("object-cover", !animated && "bg-secondary")}
+          className={cn(
+            "object-cover",
+            !animated && "bg-secondary",
+            // Pixel art, cropped to the head and shoulders.
+            isPortrait && "object-top [image-rendering:pixelated]",
+          )}
           data-testid={testId ? `${testId}-image` : undefined}
           draggable={imageDraggable}
           referrerPolicy="no-referrer"

@@ -75,9 +75,10 @@ fn excerpt(path: &Path) -> String {
 }
 
 fn planning_prompt(name: &str, purpose: &str, files: &[String], links: &[String]) -> String {
+    let shown = if name.is_empty() { "(none given: propose one)" } else { name };
     let mut out = format!(
         "You are setting up a new AI-run office (a \"server\") for its owner.\n\n\
-Server name: {name}\nWhat the work is: {purpose}\n"
+Server name: {shown}\nWhat the work is: {purpose}\n"
     );
     if !links.is_empty() {
         out.push_str(
@@ -104,15 +105,19 @@ part into tasks and hires short-lived floor workers to do them, then checks and 
 returns the results.\n\n\
 Propose the setup for THIS work. Be specific to it: names of channels and roles \
 must make sense only for this server, not for any project.\n\
-- staff: 2 to 4 permanent roles. Give each a first name from this list (each once): \
+- staff: as many permanent roles as THIS work needs, one per distinct area it \
+really has (often 3 to 8, at most 12; never pad with generic roles). Give each a \
+first name from this list (each once): \
 {}. The role is \"Title: what they own and decide\" in at most 15 words.\n\
 - channels: 4 to 7 channels named in lower-case-with-dashes after the actual \
 workstreams, deliverables or audiences of this work, each with a one-line purpose.\n\
 - threads: 2 to 4 first posts that start the real work, each in one of your channels.\n\
 - brief: 3 to 6 sentences for Michael: the mission, who it serves, what good \
-looks like, and the first goals, using what the files and links say.\n\n\
+looks like, and the first goals, using what the files and links say.\n\
+- name: the server's name as given; if none was given, a short name from the \
+work (1 to 3 words, Title Case, like a team or project name).\n\n\
 Reply with ONLY this JSON, nothing before or after it:\n\
-{{\"staff\":[{{\"name\":\"\",\"role\":\"\"}}],\"channels\":[{{\"name\":\"\",\"purpose\":\"\"}}],\
+{{\"name\":\"\",\"staff\":[{{\"name\":\"\",\"role\":\"\"}}],\"channels\":[{{\"name\":\"\",\"purpose\":\"\"}}],\
 \"threads\":[{{\"channel\":\"\",\"title\":\"\"}}],\"brief\":\"\"}}\n",
         CAST.join(", ")
     ));

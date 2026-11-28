@@ -773,14 +773,14 @@ export function ProfileSettingsCard({
                             >
                               <div className="min-w-0">
                                 <p className="text-sm font-medium">
-                                  Identity details
+                                  Your account key
                                 </p>
                                 <p
                                   className="text-sm font-normal text-muted-foreground/70"
                                   data-settings-subcopy
                                 >
-                                  Your keypair and NIP-05 handle are fixed for
-                                  this device.
+                                  The key that signs your messages on this
+                                  computer, and your handle.
                                 </p>
                               </div>
                               <ChevronDown className="h-4 w-4 shrink-0 text-muted-foreground transition-[color,transform] duration-150 ease-out group-open:rotate-180 group-hover/identity:text-foreground group-focus-visible/identity:text-foreground" />
@@ -797,7 +797,7 @@ export function ProfileSettingsCard({
                               />
                               <IdentityRow
                                 copyValue={profile?.nip05Handle ?? undefined}
-                                label="NIP-05 handle"
+                                label="Handle"
                                 testId="profile-nip05"
                                 value={nip05Handle}
                               />

@@ -19,6 +19,7 @@ import {
   setFloorChannel,
 } from "@/features/office/lib/officeFloorEvents";
 import { setMirrorTarget } from "@/features/office/lib/officeMirror";
+import { useAgentPortraitSync } from "@/features/office/lib/agentPortraits";
 import { PausedAgentsBanner } from "@/features/office/ui/PausedAgentsBanner";
 import { startOffice } from "@/features/office/ui/OfficeHost";
 import { hostTheme } from "@/features/office/ui/OfficeScreen";
@@ -38,6 +39,8 @@ type Connection = { url: string; token: string };
  * see-through to match, all faded by the chosen strength.
  */
 export function OfficeBackdrop({ community }: { community?: string }) {
+  // The agents' floor headshots, for their avatars across the app.
+  useAgentPortraitSync();
   const { enabled: chosen, strength } = useOfficeBackdrop();
   const suppressed = useOfficeBackdropSuppressed();
   // Mounted once for the whole app (not per server): switching servers keeps
@@ -115,6 +118,19 @@ export function OfficeBackdrop({ community }: { community?: string }) {
         },
         window.location.origin,
       );
+    // On the Office page the whole floor shows; behind other pages it fills
+    // the window (its edges cropped).
+    const sendFit = () =>
+      frameRef.current?.contentWindow?.postMessage(
+        {
+          source: "buzz-office-host",
+          type: "fit",
+          mode: document.documentElement.hasAttribute("data-office-focus")
+            ? "contain"
+            : "cover",
+        },
+        window.location.origin,
+      );
     function onMessage(event: MessageEvent) {
       const frame = frameRef.current;
       if (!frame || event.source !== frame.contentWindow) return;
@@ -123,6 +139,7 @@ export function OfficeBackdrop({ community }: { community?: string }) {
       const msg = event.data;
       if (msg.type === "mirror-ready") {
         sendTheme();
+        sendFit();
         setMirrorTarget(frame.contentWindow);
         return;
       }
@@ -149,6 +166,8 @@ export function OfficeBackdrop({ community }: { community?: string }) {
       }
       if (msg.type === "prop-click" && msg.prop === "printer") openExportFiles();
       if (msg.type === "prop-click" && msg.prop === "ceo-desk") openCustomizeOffice();
+      if (msg.type === "prop-click" && msg.prop === "bookshelf")
+        window.location.hash = "#/files";
       if (msg.type === "navigate" && msg.page === "settings") {
         window.location.hash = "#/settings?section=ai-accounts";
       }
@@ -168,9 +187,16 @@ export function OfficeBackdrop({ community }: { community?: string }) {
       attributes: true,
       attributeFilter: ["class", "style", "data-theme", "data-buzz-sidebar"],
     });
+    const fitObserver = new MutationObserver(sendFit);
+    fitObserver.observe(document.documentElement, {
+      attributes: true,
+      attributeFilter: ["data-office-focus"],
+    });
+    sendFit();
     return () => {
       window.removeEventListener("message", onMessage);
       observer.disconnect();
+      fitObserver.disconnect();
       setMirrorTarget(null);
       setFloorChannel("mirror", null);
     };
@@ -236,14 +262,22 @@ function FloorClickLayer({
 }: {
   frame: React.RefObject<HTMLIFrameElement | null>;
 }) {
+  // The floor's frame can sit inset from the window (beside the server rail on
+  // the Office page), so points are sent in the frame's own coordinates.
+  const at = (event: { clientX: number; clientY: number }) => {
+    const box = frame.current?.getBoundingClientRect();
+    return {
+      x: event.clientX - (box?.left ?? 0),
+      y: event.clientY - (box?.top ?? 0),
+    };
+  };
   const send = (event: React.PointerEvent, type: string) => {
     frame.current?.contentWindow?.postMessage(
       {
         source: "buzz-office-host",
         type: "pointer",
         event: type,
-        x: event.clientX,
-        y: event.clientY,
+        ...at(event),
         button: event.button,
         buttons: event.buttons,
       },
@@ -259,7 +293,7 @@ function FloorClickLayer({
       onPointerUp={(event) => send(event, "pointerup")}
       onWheel={(event) =>
         frame.current?.contentWindow?.postMessage(
-          { source: "buzz-office-host", type: "wheel", x: event.clientX, y: event.clientY, deltaX: event.deltaX, deltaY: event.deltaY },
+          { source: "buzz-office-host", type: "wheel", ...at(event), deltaX: event.deltaX, deltaY: event.deltaY },
           window.location.origin,
         )
       }

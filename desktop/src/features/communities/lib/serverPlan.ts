@@ -29,6 +29,8 @@ export type ServerPlan = {
 
 /** What `server_plan` returns: Claude's draft. */
 export type DraftFromClaude = {
+  /** A name for the server, from the work (when the owner gave none). */
+  name?: unknown;
   staff?: Array<{ name?: unknown; role?: unknown }>;
   channels?: Array<{ name?: unknown; purpose?: unknown }>;
   threads?: Array<{ channel?: unknown; title?: unknown }>;
@@ -206,6 +208,25 @@ export function draftPlan(
 const str = (v: unknown, max: number) =>
   typeof v === "string" ? v.trim().slice(0, max) : "";
 
+const NAME_STOPWORDS = new Set(
+  "a an the and or of for to in on at by with from my our your their we i is are be it this that who what where when which how should will work making make run running build building help helping".split(" "),
+);
+
+/** A short name from the description of the work, when the owner left the
+ *  name empty and Claude couldn't propose one: its first few telling words. */
+export function nameFromWork(purpose: string): string {
+  const words = (purpose.match(/[\p{L}\p{N}][\p{L}\p{N}'&-]*/gu) ?? [])
+    .filter((w) => !NAME_STOPWORDS.has(w.toLowerCase()))
+    .slice(0, 3)
+    .map((w) => (w === w.toUpperCase() ? w : w.charAt(0).toUpperCase() + w.slice(1)));
+  return words.join(" ").slice(0, 40) || "New server";
+}
+
+/** The server's name: the owner's, else Claude's proposal, else one from the work. */
+export function serverName(given: string, purpose: string, draft?: DraftFromClaude): string {
+  return given.trim() || str(draft?.name, 40) || nameFromWork(purpose);
+}
+
 /** The setup from Claude's draft; anything missing or empty falls back to
  *  the template, so the owner always gets a complete setup to edit. */
 export function planFromDraft(
@@ -255,7 +276,7 @@ export function planFromDraft(
 
 /** How many executives a drafted setup may have. Each gets a private desk:
  *  four offices, then desks in the nook the Office widens to fit. */
-export const STAFF_SEATS = 8;
+export const STAFF_SEATS = 12;
 
 const fileName = (path: string) =>
   path.split(/[\\/]/).filter(Boolean).pop() ?? path;
@@ -295,13 +316,25 @@ export function startingPrompt(plan: ServerPlan): string {
     "4. Answer me with one combined result, not a relay of everyone's messages. Anything only I can decide or do, ask me in the thread it came from.",
     "",
   );
+  // The channels and first threads are the CEO's to set up, not the app's:
+  // the planner's suggestions are only a starting point.
+  lines.push(
+    "CHANNELS",
+    'Only #general exists. Open the channels this work needs yourself, named after its real workstreams (lower-case-with-dashes), each with its purpose and a first post that starts the work: buzz-post --channel <name> --create "<purpose>" --text-file <first post>. Then post each update where it belongs.',
+  );
   if (plan.channels.length > 0) {
-    lines.push("CHANNELS (post each update where it belongs)");
+    lines.push("Ideas from the setup (use, change or drop them):");
     for (const channel of plan.channels) {
       lines.push(`- #${channelSlug(channel.name)}: ${channel.purpose}`);
     }
-    lines.push("");
   }
+  if (plan.threads.length > 0) {
+    lines.push("First threads it suggested:");
+    for (const thread of plan.threads) {
+      lines.push(`- ${thread.title} (#${channelSlug(thread.channel)})`);
+    }
+  }
+  lines.push("");
   if (plan.workFolder || plan.files.length > 0 || plan.links.length > 0) {
     lines.push("MATERIAL");
     if (plan.workFolder) lines.push(`- Work folder: ${plan.workFolder}`);
@@ -309,15 +342,13 @@ export function startingPrompt(plan: ServerPlan): string {
     for (const link of plan.links) lines.push(`- Link: ${link}`);
     lines.push("");
   }
-  const first = plan.channels[0]
-    ? `#${channelSlug(plan.channels[0].name)}`
-    : "a channel";
   lines.push(
     "FIRST STEPS",
     `1. Read the material${materialList(plan)}.`,
-    "2. Write the plan on the board: the goals, the first milestones, and each executive's first tasks.",
-    "3. Brief each executive on their area and their first tasks, and get them started.",
-    `4. Post the plan in ${first}, then tell me what you need from me.`,
+    "2. Open the channels and their first threads.",
+    "3. Write the plan on the board: the goals, the first milestones, and each executive's first tasks.",
+    "4. Brief each executive on their area and their first tasks, and get them started.",
+    "5. Post the plan in #general, then tell me what you need from me.",
   );
   return lines.join("\n");
 }

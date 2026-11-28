@@ -197,6 +197,7 @@ export function OfficeScreen() {
       if (msg.type === "prop-click") {
         if (msg.prop === "printer") openExportFiles();
         if (msg.prop === "ceo-desk") openCustomizeOffice();
+        if (msg.prop === "bookshelf") window.location.hash = "#/files";
         return;
       }
       if (msg.type === "navigate") {

@@ -261,6 +261,21 @@ pub fn run() {
         .manage(channel_head_cache::ChannelHeadCacheStore::default())
         .setup(move |app| {
             let app_handle = app.handle().clone();
+            // Windows: the taskbar showed a generic icon (the process started
+            // from another app's shell was grouped under no identity of its
+            // own). Give the app its own taskbar identity and its icon.
+            #[cfg(target_os = "windows")]
+            {
+                let id: Vec<u16> = "Anything.Desktop".encode_utf16().chain(Some(0)).collect();
+                unsafe {
+                    windows_sys::Win32::UI::Shell::SetCurrentProcessExplicitAppUserModelID(id.as_ptr());
+                }
+                if let Some(icon) = app.default_window_icon().cloned() {
+                    for window in app.webview_windows().values() {
+                        let _ = window.set_icon(icon.clone());
+                    }
+                }
+            }
             // The office never outlives Buzz; clear a stale "deployed" left by
             // an unclean exit.
             commands::set_office_agent_deployed(&app_handle, None, false);
