@@ -533,6 +533,7 @@ ${global}
         ? [
           '## The app\'s editors come first',
           `Documents, slides, sheets, images, videos, 3D models and sites are made in the app's editors, in their file formats: read ${join(root, 'tools', 'EDITORS.md')} before making any of them. A 3D deliverable is a .model.json the owner opens in the 3D editor (named parts, a parametric hull, curves and surfaces, imports), not a script's .glb or a PNG render.`,
+          `Building or testing a program (a game, an engine, a simulation, an app)? Read the "Programs you build" part of ${join(root, 'tools', 'EDITORS.md')} first: test runs are hidden (no windows on the owner's screen, frame rate capped, stopped when done), game content is made as editor files, and a playable build is a web build published with buzz-show --dir.`,
           '',
           '## 3D, clothing and simulations (simkit)',
           `simkit is for what the editors can't do themselves: simulations (boats on water, aircraft, cloth) and detailed meshes, which then go into the editor file as import objects. The kit is at ${simkit} (numpy; Pillow for GIFs). Read ${join(simkit, 'README.md')} and start from a script in ${join(simkit, 'examples')} (boat.py, aircraft.py, garment.py): copy it to your own folder, never edit the kit.`,

@@ -18,6 +18,7 @@ import {
   Music,
   Package,
   Pencil,
+  Play,
   Presentation,
   Search,
   Trash2,
@@ -260,6 +261,17 @@ export function ArtifactsPage({
               onDeleted={() => setOpenId(null)}
               versions={versions}
             />
+            {opened.kind === "html" && opened.path ? (
+              <Button
+                data-testid="artifact-play"
+                onClick={() => playInBrowser(opened.path as string)}
+                size="sm"
+                variant="outline"
+              >
+                <Play />
+                Play
+              </Button>
+            ) : null}
             {opened.kind === "image" && opened.path ? (
               <Button
                 data-testid="artifact-edit"
@@ -928,4 +940,26 @@ function VersionPicker({
       </Button>
     </div>
   );
+}
+
+/** Run a published page (a web game, say) full size in the app's Browser.
+ *  The preview frame here is sandboxed with no origin of its own, so a game
+ *  can't load its own levels and models there; in the Browser it runs from
+ *  its folder, each path segment kept a real `/` so its relative files load. */
+function playInBrowser(path: string) {
+  const base = convertFileSrc("").replace(/\/?$/, "/");
+  const url =
+    base +
+    path
+      .replace(/\\/g, "/")
+      .split("/")
+      .map(encodeURIComponent)
+      .join("/");
+  void invoke("browser_navigate", { url })
+    .then(() => openDeskPanel({ kind: "browser" }))
+    .catch((error: unknown) =>
+      toast.error(
+        `Couldn't open it: ${error instanceof Error ? error.message : String(error)}`,
+      ),
+    );
 }

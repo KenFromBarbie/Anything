@@ -36,6 +36,19 @@ export function editorGuide(): string {
     lines.push(`## ${APP[k].name} (\`${EXT[k]}\`)`, "", FORMAT_SPEC[k], "");
   }
   lines.push(
+    "## Programs you build (games, engines, simulations, apps)",
+    "",
+    "The owner is working on this computer while you test. Your test runs stay out of their way:",
+    "",
+    "- Run tests hidden: no visible window, no window that takes focus. Render offscreen or headless (a hidden or offscreen window, an offscreen surface, a headless browser) and report numbers: frame times (average, 1% low, worst), memory, load and stream times, errors.",
+    "- Cap frame rate in tests to 60 fps unless the test is a benchmark, and stop the program when the test ends: an uncapped test loop takes the owner's whole graphics card.",
+    "- Never leave a program running after you finish, and never start one just to look at it: capture a screenshot or a short clip offscreen and show that.",
+    "- Builds and test runs take memory: run one at a time, reuse one build output, and use release/optimized builds for performance numbers (debug builds measure the wrong thing).",
+    "",
+    "Game content is made in the editors, not drawn by code: characters, vehicles, buildings, props and level pieces are 3D-editor files (`.model.json`) the owner can open and change, and the game loads them (or a `.glb` exported from them with modeleval). Placeholder shapes in code are only for a first test and are replaced by editor files.",
+    "",
+    "To let the owner play a build, make it run in a web page (a web/WebGL/WebGPU build or a web version of the prototype) and publish its folder with buzz-show --dir \"<build folder>\" --title \"<what it is>\". It shows on the Create page with a Play button that runs it inside the app. Never open game windows on the owner's screen to show progress.",
+    "",
     "## Checking a 3D model: use the shared evaluator (modeleval)",
     "",
     "Never load a whole .model.json assembly in your own script: each copy costs about 2 GB, and several builders doing it at once run the machine out of memory. Use the Office's shared evaluation service next to this file (it keeps the evaluated model in one process and reloads only what changed):",
