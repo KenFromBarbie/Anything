@@ -88,7 +88,7 @@ export interface ModularOffice {
   cafeSeatNames: string[];
   /** Where the café's clean mugs stand (on its table) and where people
    *  stand to take one. */
-  coffeeTray?: { tile: Tile; stand: Tile };
+  coffeeTray?: { tile: Tile; stand: Tile; slots?: Array<[number, number]> };
   /** Where a coordinate of the hand-drawn map is in this one, or null when
    *  that part of the map isn't built. */
   place(t: Tile): Tile | null;
@@ -212,6 +212,8 @@ export interface OfficePlan {
   staffRoom: boolean;
   /** Width of the nook in the top row. */
   pad: number;
+  /** Columns added only to fill the view: left as open floor. */
+  openW: number;
   /** Executive desks in the nook, for executives beyond the four offices. */
   execDesks: number;
   /** Cubicle panels between neighbouring desks. */
@@ -277,9 +279,10 @@ export function planOffice(h: Headcount): OfficePlan {
   // More than four executives: a desk each in the nook, so it must fit them.
   const execDesks = Math.max(0, staff - 4);
   const minFloorW = LEFT_W + (staffRoom ? STAFF_ROOM.w : 0) + WING_TOP.w - WING.w + 1 + execDesks * EXEC_DESK_W;
-  const aspect = h.viewAspect && h.viewAspect > 0 ? h.viewAspect : 0;
+  // A very wide window is not filled: the floor became one long bare wall.
+  const aspect = h.viewAspect && h.viewAspect > 0 ? Math.min(h.viewAspect, 2.4) : 0;
 
-  let best: { bands: Cell[][]; floorW: number; height: number } | null = null;
+  let best: { bands: Cell[][]; floorW: number; height: number; openW: number } | null = null;
   for (let b = 1; b <= (aspect ? MAX_BANDS : 1); b++) {
     const height = H0 + (b - 1) * BAND_H;
     // Pairs shared evenly; each amenity to the band that is narrowest so far.
@@ -294,13 +297,15 @@ export function planOffice(h: Headcount): OfficePlan {
     const laid = bands();
     const natural = Math.max(minFloorW, ...laid.map((b) => widthOf(b) + 1));
     const viewW = aspect ? Math.ceil((height - 2) * aspect) + 2 - WING.w : 0;
-    // The floor is as wide as the team needs. (It used to be widened to the
-    // view's shape and the extra filled with lounges and libraries: a few
-    // people got a floor of sofas. The Office page now fits the whole floor.)
-    best = { bands: laid, floorW: natural, height };
+    // The floor is as wide as the team needs, then widened to the view's
+    // shape so no bars show beside it. The extra is open floor (aisles, a
+    // bare end of the nook), not more furniture: it used to be filled with
+    // lounges and libraries, and a few people got a floor of sofas.
+    const floorW = Math.max(natural, viewW);
+    best = { bands: laid, floorW, height, openW: floorW - natural };
     if (!aspect || natural <= viewW) break;
   }
-  const { bands, floorW, height } = best!;
+  const { bands, floorW, height, openW } = best!;
   // Fill every band to the floor's width: amenity strips (a mix, not one
   // kind over and over), then aisles.
   // The column beside the café wing stays an aisle: the café's door opens
@@ -323,7 +328,7 @@ export function planOffice(h: Headcount): OfficePlan {
       band.push({ kind: 'reception', x, w: STRIP_W });
       x += STRIP_W;
     }
-    while (fill.length && spare > 0 && x + STRIP_W <= floorW - 1) {
+    while (fill.length && spare > 0 && x + STRIP_W <= floorW - openW - 1) {
       spare--;
       band.push({ kind: fill[filler++ % fill.length], x, w: STRIP_W });
       x += STRIP_W;
@@ -333,7 +338,7 @@ export function planOffice(h: Headcount): OfficePlan {
   // Top to bottom, the last band holds the entrance.
   bands.reverse();
   const pad = floorW + WING.w - WING_TOP.w - LEFT_W - (staffRoom ? STAFF_ROOM.w : 0);
-  return { comfort, bands, floorW, staffRoom, pad, execDesks, height, cubicles: prefs.cubicles !== false };
+  return { comfort, bands, floorW, staffRoom, pad, openW, execDesks, height, cubicles: prefs.cubicles !== false };
 }
 
 /** Changes only when the layout for this headcount does (rebuild the floor
@@ -422,7 +427,7 @@ export function buildModularOffice(source: MapJson, headcount: Headcount): Modul
   const spawn = (name: string, t: Tile) =>
     spawns.push({ id: 0, name, type: '', x: t.x * 16, y: t.y * 16, width: 0, height: 0, rotation: 0, visible: true, point: true });
   const errands: ExtraErrand[] = [];
-  let coffeeTray: { tile: Tile; stand: Tile } | undefined;
+  let coffeeTray: { tile: Tile; stand: Tile; slots?: Array<[number, number]> } | undefined;
   const cafeSeats: string[] = ['cafe-seat-1', 'cafe-seat-2', 'cafe-seat-3', 'cafe-seat-4'];
   /** A café table (two seats each side, paired across it) at (x, y): stools
    *  on rows y and y + 3, the two-row table between them (so its top never
@@ -444,20 +449,22 @@ export function buildModularOffice(source: MapJson, headcount: Headcount): Modul
 
   // ── top row ─────────────────────────────────────────────────────────────
   copy(0, 0, LEFT_W, TOP_ROWS, 0, 0);
+  // The CEO sits behind the desk (3, 4); the visitor's chair in front of it
+  // read as a second desk chair. Only the desk stays.
+  set('furniture-below', 3, 6, 0);
+  set('furniture-below', 3, 7, 0);
   let x = LEFT_W;
   if (plan.staffRoom) {
-    copy(STAFF_ROOM.x, 0, STAFF_ROOM.w, TOP_ROWS, x, 0);
-    // The hand-drawn room is open along its bottom, so on the generated floor
-    // it read as a gap in the wall: close it like the rooms beside it, with a
-    // doorway over the floor's aisle (column 20, see FIRST_BAND_AISLES). Its
-    // chairs use row 8 as their walkway, so this wall is two rows (its top
-    // and its foot), not three.
+    // The hand-drawn room is open along its bottom (its chairs stand on row
+    // 8). Move its furniture up a row (row 3 is bare) so it gets the same
+    // three-row partition as the rooms beside it, with a doorway over the
+    // floor's aisle (column 20, see FIRST_BAND_AISLES).
+    copy(STAFF_ROOM.x, 0, STAFF_ROOM.w, 3, x, 0);
+    copy(STAFF_ROOM.x, 4, STAFF_ROOM.w, 5, x, 3);
     for (let c = 0; c < STAFF_ROOM.w; c++) {
       const px = x + c;
-      if (px === 20) continue;
-      const sx = px % 2 === 0 ? 10 : 11;
-      copy(sx, 8, 1, 1, px, 9, ['walls', 'collision']);
-      copy(sx, 10, 1, 1, px, 10, ['walls', 'collision']);
+      const even = px % 2 === 0;
+      copy(px === 20 ? 20 : even ? 10 : 11, 8, 1, 3, px, 8, ['floor', 'walls', 'collision']);
     }
     x += STAFF_ROOM.w;
   }
@@ -485,7 +492,7 @@ export function buildModularOffice(source: MapJson, headcount: Headcount): Modul
     execSeats.push(name);
   }
   const nookFrom = plan.execDesks ? padX + 1 + plan.execDesks * EXEC_DESK_W : padX;
-  furnishNook(nookFrom, plan.pad - (nookFrom - padX), plan.comfort, put, errands, padX + 1);
+  furnishNook(nookFrom, plan.pad - (nookFrom - padX) - plan.openW, plan.comfort, put, errands, padX + 1);
 
   // ── wing: executive office over the café ─────────────────────────────────
   copy(WING_TOP.x, 0, WING_TOP.w, TOP_ROWS, WING_TOP.x + dx, 0);
@@ -508,7 +515,8 @@ export function buildModularOffice(source: MapJson, headcount: Headcount): Modul
     for (const n of ['furniture-below', 'furniture-above', 'collision'] as const) set(n, tx + 2, ty + 2, 0);
     floorColumn(tx + 2, TOP_ROWS + 4, 1, ty + 2);
     // The clean mugs stand on the table; people take one from its free end.
-    coffeeTray = { tile: { x: tx + 1, y: ty + 1 }, stand: { x: tx + 2, y: ty + 2 } };
+    // A mug at each seat, spread over the whole (two-tile) table top.
+    coffeeTray = { tile: { x: tx, y: ty + 1 }, stand: { x: tx + 2, y: ty + 2 }, slots: [[6, 16], [21, 16], [10, 21], [25, 21]] };
     cafeSeats.forEach((name, i) => spawn(name, { x: tx + (i % 2), y: ty + (i < 2 ? 0 : 3) }));
   }
   // Beside the extra bands, above the café: open floor, the outer wall, and
@@ -522,6 +530,29 @@ export function buildModularOffice(source: MapJson, headcount: Headcount): Modul
     const oy = j * BAND_H;
     furnishStrip(plush ? 'lounge' : 'cafe', wx + 1, put, errands, cafeTable, j % 2 === 1, oy);
     furnishStrip(plush ? 'library' : 'utility', wx + 5, put, errands, cafeTable, j % 2 === 0, oy);
+  }
+
+  // The hand-drawn wing's walls sit a row off the floor's: the executive
+  // office's bottom wall is a row lower than the partitions beside it, with
+  // the café's top wall right under it. Line it up with them: a three-row
+  // partition (rows 8–10, doorway in its second column) that both side walls
+  // (the office's, and the café's a column left) meet.
+  {
+    const cw = WING.x + dx; // the café's side wall
+    const ew = cw + 1;      // the office's side wall
+    for (let px = ew; px < W - 1; px++) {
+      const door = px === ew + 1;
+      copy(door ? 20 : px % 2 === 0 ? 10 : 11, 8, 1, 3, px, 8, ['floor', 'walls', 'collision']);
+    }
+    if (dy === 0) {
+      // The café's top wall goes (the partition is its wall now).
+      for (let px = ew; px < W - 1; px++) {
+        set('walls', px, TOP_ROWS, 0);
+        set('collision', px, TOP_ROWS, 0);
+        copy(px - dx, TOP_ROWS + 1, 1, 1, px, TOP_ROWS, ['floor']);
+      }
+      copy(WING.x, 13, 1, 1, cw, TOP_ROWS, ['walls', 'collision']);
+    }
   }
 
   // ── the floor: bands of desks, aisles and amenity strips ─────────────────
@@ -584,7 +615,8 @@ export function buildModularOffice(source: MapJson, headcount: Headcount): Modul
     if (t.y < TOP_ROWS) {
       if (t.x >= WING_TOP.x) return { x: t.x + dx, y: t.y };
       if (t.x < LEFT_W) return { ...t };
-      return t.x < STAFF_ROOM.x + STAFF_ROOM.w && plan.staffRoom ? { ...t } : null;
+      if (t.x >= STAFF_ROOM.x + STAFF_ROOM.w || !plan.staffRoom) return null;
+      return t.y >= 4 ? { x: t.x, y: t.y - 1 } : { ...t }; // moved up a row (above)
     }
     if (t.x >= WING.x) return { x: t.x + dx, y: t.y + dy };
     return null; // the open floor is rebuilt
@@ -655,12 +687,11 @@ function furnishStrip(kind: Amenity, sx: number, place: Put, out: ExtraErrand[],
   };
   if (kind === 'reception') {
     // By the entrance (its doorway is under columns 1–2): a doormat inside
-    // the door, the reception counter beside it with a plant, and a waiting
+    // the reception counter beside it with a plant, and a waiting
     // sofa at the back. Column 0 and row 15 stay walkways.
     put(P.sofaWhite, x(1), 12);
     put(P.lowCab, x(2), 16);
     put(P.plant, x(3), 18);
-    put(P.rugSmall, x(1), 19);
     return;
   }
   if (kind === 'cafe') {

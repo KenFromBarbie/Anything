@@ -40,13 +40,16 @@ const SPEED = 48; // pixels/sec (tileSize=16)
 // are pushed into the desk instead.
 const SIT_OFFSET = 5;
 const SIT_OFFSET_DOWN = 12;
-const SIT_OFFSET_UP = 5;   // up-facing: drop the body down onto the chair
+const SIT_OFFSET_UP = 3;   // up-facing: drop the body down onto the chair
 const SIT_OFFSET_SIDE = 4; // left/right: a smaller drop plus the sideways tuck
 // Pixels cropped off the bottom of the 32px sprite while seated. Up/side seats
 // trim just the feet so most of the torso shows and fills the chair seat; the
 // down-facing crop is larger so the legs tuck under the desk in front.
 const SEAT_LEG_CROP = 8;
-const SEAT_BACK_CROP = 2;
+// Seen from behind, the hips and legs are hidden so the chair shows under the
+// torso (with only the feet trimmed the agent read as standing at the desk).
+const SEAT_BACK_CROP = 11;
+const SEAT_SIDE_CROP = 6;
 
 // Idle 30/30 loop: between tasks an agent alternates roaming the floor with
 // resting at its own desk — for every IDLE_LINGER_SECONDS it spends lingering it
@@ -252,7 +255,7 @@ export class Character {
       case 'right': dx = SIT_OFFSET; dy = SIT_OFFSET_SIDE; break;
     }
     this.sprite.setPosition(this.px + dx, this.py + dy);
-    this.sprite.setSeatedCrop(dir === 'down' ? SEAT_LEG_CROP : SEAT_BACK_CROP);
+    this.sprite.setSeatedCrop(dir === 'down' ? SEAT_LEG_CROP : dir === 'up' ? SEAT_BACK_CROP : SEAT_SIDE_CROP);
   }
 
   /** Sit on a café seat at the CURRENT tile, facing `dir`. The agent must have

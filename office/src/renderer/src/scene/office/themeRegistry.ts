@@ -89,6 +89,8 @@ export interface MonitorConfig {
 export interface CoffeeConfig {
   trayTile: Tile;
   trayStand: Tile;
+  /** Where the clean mugs stand, in pixels from the tray tile's corner. */
+  traySlots?: Array<[number, number]>;
   machineStand: Tile;
   sinkTile: Tile;
   sinkStand: Tile;
@@ -310,6 +312,7 @@ export function officeThemeFor(headcount: Headcount): ThemeConfig {
       ...OFFICE_THEME.coffee,
       trayTile: built.coffeeTray?.tile ?? at(OFFICE_THEME.coffee.trayTile),
       trayStand: built.coffeeTray?.stand ?? at(OFFICE_THEME.coffee.trayStand),
+      traySlots: built.coffeeTray?.slots,
       machineStand: at(OFFICE_THEME.coffee.machineStand),
       sinkTile: at(OFFICE_THEME.coffee.sinkTile),
       sinkStand: at(OFFICE_THEME.coffee.sinkStand),

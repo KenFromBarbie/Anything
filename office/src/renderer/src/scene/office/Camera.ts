@@ -82,7 +82,10 @@ export class Camera {
     // team's size, so a large team's floor can be far wider than the window:
     // filling it then hid most of the desks. Fill only while at most
     // MAX_COVER_CROP of the map is lost; otherwise show all of it.
-    return this.cover && cover / contain <= MAX_COVER_CROP ? cover : contain;
+    // Showing it all, a sliver of the outer wall may still go, rather than
+    // bars beside the floor (it is built to about the view's shape).
+    if (!this.cover) return cover / contain <= 1.05 ? cover : contain;
+    return cover / contain <= MAX_COVER_CROP ? cover : contain;
   }
 
   /** Fit the map to the viewport (all of it, or filling it), centered. */

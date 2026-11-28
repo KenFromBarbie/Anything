@@ -178,6 +178,9 @@ function firstWords(prompt: string | undefined, maxWords = 6, maxChars = 42): st
   return out;
 }
 
+/** Agents who already walked in through the door this session. */
+const enteredFloor = new Set<string>();
+
 export function OfficeFloor() {
   const { t, i18n } = useTranslation();
   const hostRef = useRef<HTMLDivElement | null>(null);
@@ -205,9 +208,18 @@ export function OfficeFloor() {
     if (!host) return;
     const measure = () => setViewAspect(aspectBucket(host.clientWidth, host.clientHeight));
     measure();
-    const observer = new ResizeObserver(measure);
+    // Rebuild once the window has stopped changing shape, not on every frame
+    // of a drag.
+    let timer: ReturnType<typeof setTimeout> | undefined;
+    const observer = new ResizeObserver(() => {
+      clearTimeout(timer);
+      timer = setTimeout(measure, 400);
+    });
     observer.observe(host);
-    return () => observer.disconnect();
+    return () => {
+      clearTimeout(timer);
+      observer.disconnect();
+    };
   }, []);
   const layoutKey = useStore((s) => officeLayoutKey(headcountOf(s.agents, viewAspect, s.officeLayout)));
 
@@ -591,7 +603,7 @@ export function OfficeFloor() {
       charLayer.addChild(trayG);
       const drawTray = (): void => {
         trayG.clear();
-        const slots: Array<[number, number]> = [[2, 10], [9, 10], [2, 15], [9, 15]];
+        const slots: Array<[number, number]> = theme.coffee.traySlots ?? [[2, 10], [9, 10], [2, 15], [9, 15]];
         for (let i = 0; i < cleanCups && i < slots.length; i++) {
           paintCup(trayG, slots[i][0], slots[i][1]);
         }
@@ -1650,7 +1662,9 @@ export function OfficeFloor() {
           frames,
           seatTile,
           seatDirection: facingForSeat(seatTile),
-          spawnTile: entrance, // walk in from the office door
+          // Walk in from the office door, the first time only: when the floor
+          // is rebuilt (a hire, the window's shape) people stay where they sit.
+          spawnTile: enteredFloor.has(agent.id) ? seatTile : entrance,
           glowColor: hexNum(colors.accent[agent.accent]) ?? hexToNumber(shirt),
           onHover: (id, at) => setHover(at ? { id, ...at } : null),
           onClick: (id) => {
@@ -1660,6 +1674,7 @@ export function OfficeFloor() {
             emitAgentClick(id);
           },
         });
+        enteredFloor.add(agent.id);
         character.show(charLayer);
         const rt: Runtime = { character, seatIndex, waitTile, charName };
         // Standard desks paint the 2×2 PC monitor two rows above the seat —

@@ -92,11 +92,16 @@ test('the layout key changes only when the layout does', () => {
   assert.equal(officeLayoutKey({ workers: 7, staff: 2 }), buildModularOffice(source, { workers: 7, staff: 2 }).key);
 });
 
-test('the floor is only as wide as the team needs, whatever the view', () => {
+test('a wide view widens the floor with open floor, not furniture', () => {
   const narrow = buildModularOffice(source, { workers: 2, staff: 0 });
   const wide = buildModularOffice(source, { workers: 2, staff: 0, viewAspect: 1.8 });
+  // No bars beside the floor: it fills the view's shape.
+  assert.ok(wide.map.width > narrow.map.width);
+  assert.ok((wide.map.width - 2) / (wide.map.height - 2) >= 1.7);
   // A wide view used to add lounges and libraries until the floor filled it.
-  assert.equal(wide.map.width, narrow.map.width);
+  const pieces = (o) => o.map.layers.find((l) => l.name === 'furniture-below').data.filter(Boolean).length;
+  // (The reception by the door, once there is room for it.)
+  assert.ok(pieces(wide) <= pieces(narrow) + 8, `${pieces(wide)} vs ${pieces(narrow)}`);
   assert.equal(wide.primarySeatNames.length, narrow.primarySeatNames.length);
 });
 
