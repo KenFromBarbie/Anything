@@ -275,6 +275,15 @@ pub fn run() {
                         let _ = window.set_icon(icon.clone());
                     }
                 }
+                // The page's own process can die (or hang) while the window
+                // stays up: overnight, nobody using it, the app sat on a dead
+                // page and the Office's scheduling in it stopped. Reload the
+                // page when that happens.
+                for window in app.webview_windows().values() {
+                    let _ = window.with_webview(|platform| {
+                        reload_on_page_crash(&platform);
+                    });
+                }
             }
             // The office never outlives Buzz; clear a stale "deployed" left by
             // an unclean exit.
@@ -1119,4 +1128,40 @@ pub fn run() {
         }
         _ => {}
     });
+}
+
+/// Reload the page when its renderer process exits or stops responding
+/// (WebView2's ProcessFailed); the window itself stays up through it.
+#[cfg(target_os = "windows")]
+fn reload_on_page_crash(platform: &tauri::webview::PlatformWebview) {
+    use webview2_com::Microsoft::Web::WebView2::Win32::{
+        ICoreWebView2, ICoreWebView2ProcessFailedEventArgs, COREWEBVIEW2_PROCESS_FAILED_KIND,
+        COREWEBVIEW2_PROCESS_FAILED_KIND_RENDER_PROCESS_EXITED,
+        COREWEBVIEW2_PROCESS_FAILED_KIND_RENDER_PROCESS_UNRESPONSIVE,
+    };
+    use webview2_com::ProcessFailedEventHandler;
+    unsafe {
+        let Ok(core) = platform.controller().CoreWebView2() else {
+            return;
+        };
+        let handler = ProcessFailedEventHandler::create(Box::new(
+            |sender: Option<ICoreWebView2>, args: Option<ICoreWebView2ProcessFailedEventArgs>| {
+                let mut kind = COREWEBVIEW2_PROCESS_FAILED_KIND::default();
+                if let Some(args) = args {
+                    let _ = args.ProcessFailedKind(&mut kind);
+                }
+                if kind == COREWEBVIEW2_PROCESS_FAILED_KIND_RENDER_PROCESS_EXITED
+                    || kind == COREWEBVIEW2_PROCESS_FAILED_KIND_RENDER_PROCESS_UNRESPONSIVE
+                {
+                    eprintln!("buzz-desktop: the page's process failed ({kind:?}); reloading it");
+                    if let Some(webview) = sender {
+                        let _ = webview.Reload();
+                    }
+                }
+                Ok(())
+            },
+        ));
+        let mut token = 0i64;
+        let _ = core.add_ProcessFailed(&handler, &mut token);
+    }
 }
