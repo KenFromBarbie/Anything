@@ -41,6 +41,18 @@ A running log from an unattended night of testing, fixing and reviewing. Newest 
 
 - **Stuck Office (morning):** the CEO didn't answer the owner's channel messages for about 45 min after the production-copy test, until a clean restart of the app and the Office process. My overnight "no agents working" checks were a broken measurement: they imported the agent-list module at its plain address, while after hot updates the app loads it with Vite's `?t=` version, so my copy was empty. Checks now use the app's own copy (`olink.js`).
 
+## Night 3
+
+- **Speed:** with the Office floor redrawing behind the app, every backdrop blur over it was recomputed each frame. Idle on the Agents page the main thread was busy 58% of the time; without the blurs 23%; with the floor at 15 fps behind pages (60 on the Office page) 14%. Seven page switches now block for 1.5 s in the development build (3.5 s before); the app paints at 283 fps on a 300 Hz screen. The rest is React's development mode: the production build removes most of it.
+- **Server creation:** the name is optional (Claude names the server from the work); executives as the work needs (up to 12, was 4); the app no longer makes channels and starter threads: the CEO opens them (`buzz-post --channel <name> --create "<purpose>"`).
+- **Buzz leftovers:** the bee as the server icon and beside the server name, "Joining / Connecting securely" when opening your own server, NIP-05/keypair wording in Settings: replaced.
+- **Avatars:** agents show their floor headshot everywhere (Agents page, members, messages).
+- **Office floor:** fits the Office page whole (no clipped clock/tables), sized to the team (no rows of empty lounges), reception at a double-door entrance, closed wall under the extra executive room, mugs on the café table, dark-theme walls readable, bookcases open Files.
+- **3D for modellers:** opens FBX, Collada and PLY besides GLB/GLTF/OBJ/STL; exports OBJ.
+- **Boat Bike stall found:** after a restart the Office brings back at most 3 workers by itself; Boat Bike had 4 waiting, so none came back, and the CEO kept reporting builders "on it" who no longer existed. The CEO is now told who didn't come back so unfinished work is re-hired.
+- **"reconnecting…"** stuck on every idle agent after a restart: now "idle".
+- **For a friend's install:** the release build has its own identity (`app.anything.desktop`), and the Office runtime and hosting kit download from the published release on first use. A local installer of v1.0.3 would fetch the v1.0.3 Office, without tonight's changes: a new release is the clean way (needs your go-ahead).
+
 ## Open findings
 
 - Renderer memory grows over a long session (1.9 GB after a restart, 2.5 GB renderer about four hours later), while the JS heap stays near 0.4 GB, so most of it is native (graphics and image buffers). The 3D editor engine now releases its WebGL context on close; if growth continues, the next suspects are the background floor's textures and live-file previews. Later data: 1.4 GB → 3.6 GB in about 1.5 h with the app sitting on the Learn page while 3–4 builders worked, so the growth follows agent activity, not page use. The floor's bubbles and characters are destroyed correctly (checked). Update: an hour later it was back at 1.6 GB without a restart, so this is memory the engine frees in its own time, not a steady leak. Keep an eye on peaks under heavy activity.
