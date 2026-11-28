@@ -665,6 +665,7 @@ pub fn run() {
             tv::tv_tab_navigate,
             tv::tv_tab_go,
             tv::tv_tab_close,
+            tv::tv_close_all,
             office_desk::browser_navigate,
             office_desk::browser_go,
             office_desk::browser_state,

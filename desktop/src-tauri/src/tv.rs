@@ -40,16 +40,28 @@ pub async fn tv_tab_open(app: AppHandle, id: String, url: String) -> Result<(), 
             let url = payload.url().to_string();
             let events = events.clone();
             let tab = tab.clone();
-            // The page's title, for the tab.
-            let _ = webview.eval_with_callback("document.title", move |title| {
-                let title = serde_json::from_str::<String>(&title).unwrap_or_default();
-                let _ = events.emit(EVENT, json!({ "id": tab, "url": url, "title": title }));
+            // The page's title, for the tab: now, and again in a moment (pages
+            // like YouTube set it after they load).
+            let ask = move |webview: &tauri::Webview, events: AppHandle, tab: String, url: String| {
+                let _ = webview.eval_with_callback("document.title", move |title| {
+                    let title = serde_json::from_str::<String>(&title).unwrap_or_default();
+                    let _ = events.emit(EVENT, json!({ "id": tab, "url": url, "title": title }));
+                });
+            };
+            ask(&webview, events.clone(), tab.clone(), url.clone());
+            let later = webview.clone();
+            std::thread::spawn(move || {
+                std::thread::sleep(std::time::Duration::from_millis(1500));
+                ask(&later, events, tab, url);
             });
         }
     });
+    let builder = builder.initialization_script(AD_SCRIPT);
     let webview = window
         .add_child(builder, LogicalPosition::new(0.0, 0.0), LogicalSize::new(800.0, 450.0))
         .map_err(|e| format!("could not open the TV: {e}"))?;
+    #[cfg(target_os = "windows")]
+    let _ = webview.with_webview(|p| block_ads(&p));
     webview.hide().map_err(|e| e.to_string())?;
     Ok(())
 }
@@ -84,6 +96,8 @@ pub async fn tv_tab_go(app: AppHandle, id: String, action: String) -> Result<(),
         "back" => webview.eval("history.back()"),
         "forward" => webview.eval("history.forward()"),
         "reload" => webview.reload(),
+        // Turned off: nothing keeps playing out of sight.
+        "pause" => webview.eval("document.querySelectorAll('video,audio').forEach(function(m){m.pause()})"),
         other => return Err(format!("unknown action: {other}")),
     }
     .map_err(|e| e.to_string())
@@ -96,4 +110,96 @@ pub async fn tv_tab_close(app: AppHandle, id: String) -> Result<(), String> {
         webview.close().map_err(|e| e.to_string())?;
     }
     Ok(())
+}
+
+/// Close every TV page: when the TV starts (pages a previous copy of the page
+/// left behind, e.g. across a reload) and when it goes away.
+#[tauri::command]
+pub async fn tv_close_all(app: AppHandle) -> Result<(), String> {
+    for (label, webview) in app.webviews() {
+        if label.starts_with("tv-") {
+            let _ = webview.close();
+        }
+    }
+    Ok(())
+}
+
+// ─── The ad blocker ─────────────────────────────────────────────────────────
+
+/// Ad and tracking servers: requests to them (or their subdomains) are
+/// answered with a refusal before they leave the machine.
+const AD_HOSTS: &[&str] = &[
+    "doubleclick.net", "googlesyndication.com", "googleadservices.com", "adservice.google.com",
+    "google-analytics.com", "googletagmanager.com", "googletagservices.com", "imasdk.googleapis.com",
+    "pagead2.googlesyndication.com", "ads.youtube.com", "adnxs.com", "adsrvr.org", "amazon-adsystem.com",
+    "criteo.com", "criteo.net", "taboola.com", "outbrain.com", "scorecardresearch.com", "quantserve.com",
+    "moatads.com", "rubiconproject.com", "pubmatic.com", "openx.net", "casalemedia.com", "advertising.com",
+    "adform.net", "smartadserver.com", "teads.tv", "yieldmo.com", "zedo.com", "hotjar.com", "facebook.net",
+];
+
+fn is_ad(url: &str) -> bool {
+    let Ok(parsed) = url.parse::<tauri::Url>() else { return false };
+    let Some(host) = parsed.host_str() else { return false };
+    let path = parsed.path();
+    // YouTube's ad beacons and ad requests share its own hosts.
+    if host.ends_with("youtube.com") && (path.starts_with("/pagead/") || path.starts_with("/api/stats/ads") || path.starts_with("/ptracking")) {
+        return true;
+    }
+    AD_HOSTS.iter().any(|ad| host == *ad || host.ends_with(&format!(".{ad}")))
+}
+
+/// YouTube serves its video ads from the same servers as the videos, so in
+/// the page: hide ad slots, and skip (or fast-forward, muted) any ad that
+/// starts playing.
+const AD_SCRIPT: &str = r#"(function () {
+  if (window.__tvAdblock) return; window.__tvAdblock = true;
+  var css = 'ytd-ad-slot-renderer,ytd-in-feed-ad-layout-renderer,ytd-promoted-sparkles-web-renderer,ytd-display-ad-renderer,ytd-banner-promo-renderer,ytd-statement-banner-renderer,ytd-companion-slot-renderer,ytd-action-companion-ad-renderer,ytd-player-legacy-desktop-watch-ads-renderer,#player-ads,#masthead-ad,.ytp-ad-overlay-container,.ytp-ad-message-container,ytd-search-pyv-renderer,ytd-reel-video-renderer:has(.ytd-ad-slot-renderer),ins.adsbygoogle,[id^="google_ads_"],[class*="ad-banner"]{display:none!important}';
+  function addCss(){ if (!document.head) return setTimeout(addCss, 50); var s=document.createElement('style'); s.textContent=css; document.head.appendChild(s); }
+  addCss();
+  setInterval(function () {
+    var player = document.querySelector('.html5-video-player.ad-showing, .html5-video-player.ad-interrupting');
+    var video = document.querySelector('video');
+    if (player && video) {
+      video.muted = true;
+      if (isFinite(video.duration) && video.duration > 0) video.currentTime = video.duration;
+      video.playbackRate = 16;
+    } else if (video && video.playbackRate === 16) { video.playbackRate = 1; video.muted = false; }
+    var skip = document.querySelector('.ytp-skip-ad-button, .ytp-ad-skip-button, .ytp-ad-skip-button-modern, button[id^="skip-button"]');
+    if (skip) skip.click();
+  }, 300);
+})();"#;
+
+#[cfg(target_os = "windows")]
+fn block_ads(platform: &tauri::webview::PlatformWebview) {
+    use webview2_com::Microsoft::Web::WebView2::Win32::{
+        ICoreWebView2, ICoreWebView2WebResourceRequestedEventArgs, ICoreWebView2_2, COREWEBVIEW2_WEB_RESOURCE_CONTEXT_ALL,
+    };
+    use webview2_com::WebResourceRequestedEventHandler;
+    use windows_core::{Interface, PWSTR};
+    unsafe {
+        let Ok(core) = platform.controller().CoreWebView2() else { return };
+        let _ = core.AddWebResourceRequestedFilter(windows_core::w!("*"), COREWEBVIEW2_WEB_RESOURCE_CONTEXT_ALL);
+        let handler = WebResourceRequestedEventHandler::create(Box::new(
+            |sender: Option<ICoreWebView2>, args: Option<ICoreWebView2WebResourceRequestedEventArgs>| {
+                let (Some(sender), Some(args)) = (sender, args) else { return Ok(()) };
+                let request = args.Request()?;
+                let mut uri = PWSTR::null();
+                request.Uri(&mut uri)?;
+                let uri = webview2_com::take_pwstr(uri);
+                if is_ad(&uri) {
+                    let env = sender.cast::<ICoreWebView2_2>()?.Environment()?;
+                    let response = env.CreateWebResourceResponse(
+                        None::<&windows::Win32::System::Com::IStream>,
+                        403,
+                        windows_core::w!("Blocked"),
+                        windows_core::w!(""),
+                    )?;
+                    args.SetResponse(&response)?;
+                }
+                Ok(())
+            },
+        ));
+        let mut token = 0i64;
+        let _ = core.add_WebResourceRequested(&handler, &mut token);
+    }
 }

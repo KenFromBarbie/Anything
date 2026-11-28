@@ -16,6 +16,7 @@ import { Route as projectsRouteImport } from "./routes/projects";
 import { Route as officeRouteImport } from "./routes/office";
 import { Route as notionRouteImport } from "./routes/notion";
 import { Route as filesRouteImport } from "./routes/files";
+import { Route as dashboardRouteImport } from "./routes/dashboard";
 import { Route as browserRouteImport } from "./routes/browser";
 import { Route as automationsRouteImport } from "./routes/automations";
 import { Route as askMeRouteImport } from "./routes/ask-me";
@@ -83,6 +84,11 @@ const filesRoute = filesRouteImport.update({
   path: "/files",
   getParentRoute: () => rootRouteImport,
 } as any);
+const dashboardRoute = dashboardRouteImport.update({
+  id: "/dashboard",
+  path: "/dashboard",
+  getParentRoute: () => rootRouteImport,
+} as any);
 const browserRoute = browserRouteImport.update({
   id: "/browser",
   path: "/browser",
@@ -147,6 +153,7 @@ export interface FileRoutesByFullPath {
   "/ask-me": typeof askMeRoute;
   "/automations": typeof automationsRoute;
   "/browser": typeof browserRoute;
+  "/dashboard": typeof dashboardRoute;
   "/files": typeof filesRoute;
   "/notion": typeof notionRoute;
   "/office": typeof officeRoute;
@@ -171,6 +178,7 @@ export interface FileRoutesByTo {
   "/ask-me": typeof askMeRoute;
   "/automations": typeof automationsRoute;
   "/browser": typeof browserRoute;
+  "/dashboard": typeof dashboardRoute;
   "/files": typeof filesRoute;
   "/notion": typeof notionRoute;
   "/office": typeof officeRoute;
@@ -196,6 +204,7 @@ export interface FileRoutesById {
   "/ask-me": typeof askMeRoute;
   "/automations": typeof automationsRoute;
   "/browser": typeof browserRoute;
+  "/dashboard": typeof dashboardRoute;
   "/files": typeof filesRoute;
   "/notion": typeof notionRoute;
   "/office": typeof officeRoute;
@@ -222,6 +231,7 @@ export interface FileRouteTypes {
     | "/ask-me"
     | "/automations"
     | "/browser"
+    | "/dashboard"
     | "/files"
     | "/notion"
     | "/office"
@@ -246,6 +256,7 @@ export interface FileRouteTypes {
     | "/ask-me"
     | "/automations"
     | "/browser"
+    | "/dashboard"
     | "/files"
     | "/notion"
     | "/office"
@@ -270,6 +281,7 @@ export interface FileRouteTypes {
     | "/ask-me"
     | "/automations"
     | "/browser"
+    | "/dashboard"
     | "/files"
     | "/notion"
     | "/office"
@@ -295,6 +307,7 @@ export interface RootRouteChildren {
   askMeRoute: typeof askMeRoute;
   automationsRoute: typeof automationsRoute;
   browserRoute: typeof browserRoute;
+  dashboardRoute: typeof dashboardRoute;
   filesRoute: typeof filesRoute;
   notionRoute: typeof notionRoute;
   officeRoute: typeof officeRoute;
@@ -392,6 +405,13 @@ declare module "@tanstack/react-router" {
       preLoaderRoute: typeof filesRouteImport;
       parentRoute: typeof rootRouteImport;
     };
+    "/dashboard": {
+      id: "/dashboard";
+      path: "/dashboard";
+      fullPath: "/dashboard";
+      preLoaderRoute: typeof dashboardRouteImport;
+      parentRoute: typeof rootRouteImport;
+    };
     "/browser": {
       id: "/browser";
       path: "/browser";
@@ -479,6 +499,7 @@ const rootRouteChildren: RootRouteChildren = {
   askMeRoute: askMeRoute,
   automationsRoute: automationsRoute,
   browserRoute: browserRoute,
+  dashboardRoute: dashboardRoute,
   filesRoute: filesRoute,
   notionRoute: notionRoute,
   officeRoute: officeRoute,

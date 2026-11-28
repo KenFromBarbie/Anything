@@ -34,6 +34,7 @@ import { cn } from "@/shared/lib/cn";
 import { Button } from "@/shared/ui/button";
 import { Input } from "@/shared/ui/input";
 import { PageHeader } from "@/shared/ui/PageHeader";
+import { useSidebar } from "@/shared/ui/sidebar";
 import { Textarea } from "@/shared/ui/textarea";
 
 type HarnessStats = { memTotal: number; memFree: number; agents: number; programs: number };
@@ -44,6 +45,7 @@ const REFRESH_MS = 30_000;
  *  them from here), a message to every CEO at once, AI usage and how the
  *  machine is holding up. */
 export function DashboardScreen() {
+  useFoldedSidebar();
   const companies = useCompanies();
   const ceoNames = useCeoNames();
   const queryClient = useQueryClient();
@@ -229,6 +231,21 @@ export function DashboardScreen() {
   );
 }
 
+/** The sidebar is one company's channels; the dashboard is every company:
+ *  fold it away while the dashboard is open, put it back on leaving. */
+function useFoldedSidebar() {
+  const { open, setOpen } = useSidebar();
+  const openRef = React.useRef(open);
+  openRef.current = open;
+  const setOpenRef = React.useRef(setOpen);
+  setOpenRef.current = setOpen;
+  React.useEffect(() => {
+    const wasOpen = openRef.current;
+    setOpenRef.current(false);
+    return () => setOpenRef.current(wasOpen);
+  }, []);
+}
+
 function Stat({
   icon: Icon,
   label,
@@ -324,7 +341,7 @@ function CompanyCard({
           : feed?.error
             ? `Couldn't reach it: ${feed.error}`
             : ceo?.last
-              ? `${ceo.last.fromMe ? "You" : ceoName}: ${ceo.last.content}`
+              ? `${ceo.last.fromMe ? "You" : ceoName}: ${plain(ceo.last.content)}`
               : "No messages with the CEO yet."}
       </p>
       {ceo ? <ReplyBox company={company} conversation={ceo} onSent={onSent} placeholder={`Message ${ceoName}…`} /> : null}
@@ -376,7 +393,7 @@ function InboxRow({
             <span className="ml-auto shrink-0 text-xs text-muted-foreground">{when(c.last?.at)}</span>
           </div>
           <p className={cn("text-sm text-muted-foreground", open ? "whitespace-pre-wrap" : "line-clamp-1")}>
-            {author}: {c.last?.content}
+            {author}: {open ? (c.last?.content ?? "") : plain(c.last?.content ?? "")}
           </p>
         </div>
       </button>
@@ -496,6 +513,19 @@ function MessageAllCeos({
       </div>
     </section>
   );
+}
+
+/** A message as one line of plain text: no markdown marks, links as their
+ *  text, code as its words. */
+function plain(text: string): string {
+  return text
+    .replace(/```[\s\S]*?```/g, " ")
+    .replace(/`([^`]*)`/g, "$1")
+    .replace(/!?\[([^\]]*)\]\([^)]*\)/g, "$1")
+    .replace(/(\*\*|__|\*|_|~~)(\S[\s\S]*?)\1/g, "$2")
+    .replace(/^\s{0,3}(#{1,6}|>|[-*+]|\d+\.)\s+/gm, "")
+    .replace(/\s+/g, " ")
+    .trim();
 }
 
 function gb(bytes: number): string {

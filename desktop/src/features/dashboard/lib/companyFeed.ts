@@ -67,6 +67,12 @@ export async function fetchCompanyFeed(
   company: Community,
   myPubkey: string,
 ): Promise<CompanyFeed> {
+  // A busy relay can time out once (the active company's, mid-sync): try again.
+  const first = await readCompanyFeed(company, myPubkey);
+  return first.error ? readCompanyFeed(company, myPubkey) : first;
+}
+
+async function readCompanyFeed(company: Community, myPubkey: string): Promise<CompanyFeed> {
   try {
     return await withReadOnlyRelayClient(company.relayUrl, async (client) => {
       const channels = await fetchObservedChannels(client, myPubkey);
@@ -75,8 +81,8 @@ export async function fetchCompanyFeed(
       const [metadata, members, messages, mentions] = await Promise.all([
         client.fetchEvents({ kinds: [KIND_NIP29_GROUP_METADATA], "#d": ids, limit: 500 }),
         client.fetchEvents({ kinds: [KIND_NIP29_GROUP_MEMBERS], "#d": ids, limit: 500 }),
-        client.fetchEvents({ kinds: [KIND_STREAM_MESSAGE], "#h": ids, limit: 400 }),
-        client.fetchEvents({ kinds: [...HOME_MENTION_EVENT_KINDS], "#p": [myPubkey], limit: 100 }),
+        client.fetchEvents({ kinds: [KIND_STREAM_MESSAGE], "#h": ids, limit: 150 }),
+        client.fetchEvents({ kinds: [...HOME_MENTION_EVENT_KINDS], "#p": [myPubkey], limit: 40 }),
       ]);
       const nameOf = new Map<string, string>();
       for (const m of metadata) {
