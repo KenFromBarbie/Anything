@@ -27,6 +27,7 @@ const APPS: App[] = [
   { id: "twitch", name: "Twitch", url: "https://www.twitch.tv/", color: "#9146ff", mark: "▣" },
   { id: "music", name: "YouTube Music", url: "https://music.youtube.com/", color: "#e11d48", mark: "♫" },
   { id: "spotify", name: "Spotify", url: "https://open.spotify.com/", color: "#1db954", mark: "≋" },
+  { id: "tbcpl", name: "TBCPL", url: "https://tbcpl.lol/", color: "#f59e0b", mark: "★" },
 ];
 
 type Tab = { id: string; url: string; title: string };
