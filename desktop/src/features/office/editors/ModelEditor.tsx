@@ -495,7 +495,7 @@ export function ModelEditor({
   // ---- import / save / export ------------------------------------------
   const importModel = async () => {
     const { open } = await import("@tauri-apps/plugin-dialog");
-    const r = await open({ multiple: true, filters: [{ name: "3D models", extensions: ["glb", "gltf", "obj", "stl"] }] });
+    const r = await open({ multiple: true, filters: [{ name: "3D models", extensions: ["glb", "gltf", "obj", "stl", "fbx", "dae", "ply"] }] });
     const picked = Array.isArray(r) ? r : typeof r === "string" ? [r] : [];
     for (const p of picked) {
       try {
@@ -525,14 +525,15 @@ export function ModelEditor({
     }
   };
 
-  const doExport = async (what: "glb" | "stl" | "png") => {
+  const doExport = async (what: "glb" | "stl" | "obj" | "png") => {
     const e = engine.current;
     if (!e) return;
     try {
       const name = title.trim() || "Untitled";
-      const data = what === "glb" ? await e.exportGlb() : what === "stl" ? e.exportStl() : e.renderPng();
-      const label = what === "glb" ? "glTF binary" : what === "stl" ? "STL (3D printing)" : "PNG image";
-      const ok = await exportFile(`${name}.${what}`, data, what, label, true);
+      const data = what === "glb" ? await e.exportGlb() : what === "stl" ? e.exportStl() : what === "obj" ? e.exportObj() : e.renderPng();
+      const label = what === "glb" ? "glTF binary" : what === "stl" ? "STL (3D printing)" : what === "obj" ? "Wavefront OBJ" : "PNG image";
+      // OBJ is text; the others are binary (base64).
+      const ok = await exportFile(`${name}.${what}`, data, what, label, what !== "obj");
       if (ok) toast.success("Exported");
     } catch (err) {
       toast.error(err instanceof Error ? err.message : String(err));
@@ -607,6 +608,7 @@ export function ModelEditor({
         "-",
         { label: "Export glTF Binary (.glb)…", run: () => void doExport("glb") },
         { label: "Export STL (3D print)…", run: () => void doExport("stl") },
+        { label: "Export OBJ…", run: () => void doExport("obj") },
         { label: "Render Image (.png)…", run: () => void doExport("png") },
         "-",
         { label: "Close", run: () => closeEditor() },

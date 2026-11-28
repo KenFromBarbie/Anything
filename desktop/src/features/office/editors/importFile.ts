@@ -15,7 +15,7 @@ const OPENS: Record<EditorKind, string[]> = {
   site: [],
   image: ["png", "jpg", "jpeg", "webp", "gif"],
   video: ["mp4", "webm", "mov", "m4v", "mp3", "wav", "ogg", "m4a"],
-  model: ["glb", "gltf", "obj", "stl"],
+  model: ["glb", "gltf", "obj", "stl", "fbx", "dae", "ply"],
 };
 
 /** Pick files from the computer and open each in its editor (from inside an
@@ -43,7 +43,7 @@ export const IMPORT_FILTERS = [
     name: "Anything the editors open",
     extensions: [
       "json",
-      "glb", "gltf", "obj", "stl",
+      "glb", "gltf", "obj", "stl", "fbx", "dae", "ply",
       "png", "jpg", "jpeg", "webp", "gif",
       "mp4", "webm", "mov", "m4v",
       "mp3", "wav", "ogg", "m4a",
@@ -51,7 +51,7 @@ export const IMPORT_FILTERS = [
   },
 ];
 
-const MODEL = /\.(glb|gltf|obj|stl)$/i;
+const MODEL = /\.(glb|gltf|obj|stl|fbx|dae|ply)$/i;
 const IMAGE = /\.(png|jpe?g|webp|gif)$/i;
 const VIDEO = /\.(mp4|webm|mov|m4v)$/i;
 const AUDIO = /\.(mp3|wav|ogg|m4a)$/i;

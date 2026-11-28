@@ -6,12 +6,15 @@ import { RoomEnvironment } from "three/examples/jsm/environments/RoomEnvironment
 import { GLTFLoader } from "three/examples/jsm/loaders/GLTFLoader.js";
 import { OBJLoader } from "three/examples/jsm/loaders/OBJLoader.js";
 import { STLLoader } from "three/examples/jsm/loaders/STLLoader.js";
+import { ColladaLoader } from "three/examples/jsm/loaders/ColladaLoader.js";
+import { FBXLoader } from "three/examples/jsm/loaders/FBXLoader.js";
+import { PLYLoader } from "three/examples/jsm/loaders/PLYLoader.js";
 
 import { cn } from "@/shared/lib/cn";
 import { Button } from "@/shared/ui/button";
 
 /** The 3D formats the viewer reads, by file extension. */
-export const MODEL_RE = /\.(glb|gltf|obj|stl)$/i;
+export const MODEL_RE = /\.(glb|gltf|obj|stl|fbx|dae|ply)$/i;
 
 type Loaded = { object: THREE.Object3D; clips: THREE.AnimationClip[] };
 
@@ -36,6 +39,21 @@ async function loadModel(src: string, path: string): Promise<Loaded> {
       if (node instanceof THREE.Mesh) node.material = PLAIN();
     });
     return { object: group, clips: [] };
+  }
+  if (ext === "fbx") {
+    const group = await new FBXLoader().loadAsync(src);
+    return { object: group, clips: group.animations ?? [] };
+  }
+  if (ext === "dae") {
+    const collada = await new ColladaLoader().loadAsync(src);
+    return { object: collada.scene, clips: collada.scene.animations ?? [] };
+  }
+  if (ext === "ply") {
+    const geometry = await new PLYLoader().loadAsync(src);
+    geometry.computeVertexNormals();
+    const material = PLAIN();
+    material.vertexColors = geometry.hasAttribute("color");
+    return { object: new THREE.Mesh(geometry, material), clips: [] };
   }
   if (ext === "stl") {
     const geometry = await new STLLoader().loadAsync(src);

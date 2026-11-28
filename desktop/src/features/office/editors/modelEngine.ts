@@ -8,12 +8,16 @@ import { TransformControls } from "three/examples/jsm/controls/TransformControls
 import { RoomEnvironment } from "three/examples/jsm/environments/RoomEnvironment.js";
 import { GLTFExporter } from "three/examples/jsm/exporters/GLTFExporter.js";
 import { STLExporter } from "three/examples/jsm/exporters/STLExporter.js";
+import { OBJExporter } from "three/examples/jsm/exporters/OBJExporter.js";
 import { GLTFLoader } from "three/examples/jsm/loaders/GLTFLoader.js";
 import { BOOLEAN_DEPTH, booleanGeometry, roundedBox, smoothGeometry } from "./modelOps";
 import { booleanInBackground } from "./csgClient";
 import { parseModel } from "./modelFormat";
 import { OBJLoader } from "three/examples/jsm/loaders/OBJLoader.js";
 import { STLLoader } from "three/examples/jsm/loaders/STLLoader.js";
+import { ColladaLoader } from "three/examples/jsm/loaders/ColladaLoader.js";
+import { FBXLoader } from "three/examples/jsm/loaders/FBXLoader.js";
+import { PLYLoader } from "three/examples/jsm/loaders/PLYLoader.js";
 
 import { curveSamples, surfaceGeometry } from "./cad";
 import { hullGeometry, trianglesOfObject, type Tris } from "./marine";
@@ -590,6 +594,15 @@ export class ModelScene {
         new STLLoader().load(url, (g) => resolve({ root: new THREE.Mesh(g, new THREE.MeshStandardMaterial({ color: "#c8c8c8" })), clips: [] }), undefined, fail);
       } else if (ext === "obj") {
         new OBJLoader().load(url, (g) => resolve({ root: g, clips: [] }), undefined, fail);
+      } else if (ext === "fbx") {
+        new FBXLoader().load(url, (g) => resolve({ root: g, clips: g.animations ?? [] }), undefined, fail);
+      } else if (ext === "dae") {
+        new ColladaLoader().load(url, (c) => (c ? resolve({ root: c.scene, clips: c.scene.animations ?? [] }) : fail()), undefined, fail);
+      } else if (ext === "ply") {
+        new PLYLoader().load(url, (g) => {
+          g.computeVertexNormals();
+          resolve({ root: new THREE.Mesh(g, new THREE.MeshStandardMaterial({ color: "#c8c8c8", vertexColors: g.hasAttribute("color") })), clips: [] });
+        }, undefined, fail);
       } else {
         new GLTFLoader().load(url, (g) => resolve({ root: g.scene, clips: g.animations }), undefined, fail);
       }
@@ -855,6 +868,17 @@ export class ModelScene {
     root.updateMatrixWorld(true);
     const data = new STLExporter().parse(root, { binary: true }) as unknown as DataView;
     return toBase64(data.buffer as ArrayBuffer);
+  }
+
+  /** The visible model as Wavefront OBJ text (for other 3D tools). */
+  exportObj(): string {
+    const root = new THREE.Group();
+    for (const o of this.file.objects) {
+      const n = this.nodes.get(o.id);
+      if (n && o.visible && !o.parent) root.add(n.clone(true));
+    }
+    root.updateMatrixWorld(true);
+    return new OBJExporter().parse(root);
   }
 
   dispose() {

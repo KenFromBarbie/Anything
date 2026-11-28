@@ -60,7 +60,7 @@ function GlobalMemoryCard() {
         data-testid="global-memory"
         disabled={memory.isLoading}
         onChange={(event) => setDraft(event.target.value)}
-        placeholder="e.g. I'm a student at Wittenborg; keep answers short; never send anything on my behalf without asking."
+        placeholder="e.g. I'm a 3D artist; keep answers short; never send anything on my behalf without asking."
         value={text}
       />
       <div>
