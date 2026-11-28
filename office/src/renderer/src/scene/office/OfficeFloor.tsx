@@ -391,13 +391,16 @@ export function OfficeFloor() {
 
       // Inside the app the floor fills the window, its empty outer ring of tiles
       // kept off screen.
-      const camera = new Camera(world, { cover: hostedInBuzz, edge: mapRenderer.tileSize });
+      // Inside Anything the floor is framed the same on every page (the app
+      // insets it like a page's content): all of it, so opening the Office
+      // page doesn't move it. It is built to the page's shape, so that fills it.
+      const camera = new Camera(world, { cover: false, edge: mapRenderer.tileSize });
       // The app's Office page shows the whole floor (nothing cut off at the
       // sides); as the app's background it fills the window.
       const fitHost = window as unknown as { __officeFit?: (mode: string) => void; __officeFitMode?: string };
       fitHost.__officeFit = (mode) => {
         fitHost.__officeFitMode = mode;
-        camera.setCover(hostedInBuzz && mode !== 'contain');
+        camera.setCover(false); // the same framing on every page (see above)
         // Behind the app's pages the floor is under a wash: 15 frames a
         // second look the same there and leave the main thread to the app.
         // On the Office page it is the page: 60.

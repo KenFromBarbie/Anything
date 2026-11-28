@@ -465,11 +465,12 @@
   opacity: 0 !important;
 }
 
-/* With the wash gone on the Office page, the sidebar and server rail would be
- * fully clear over the floor; they keep a translucent coat of their own. */
-:root[data-office-backdrop][data-office-focus] [data-testid="app-sidebar"],
-:root[data-office-backdrop][data-office-focus] [data-testid="settings-sidebar"],
-:root[data-office-backdrop][data-office-focus]
+/* The rail, the sidebar and the top bar keep one translucent coat over the
+ * floor on every page (on the Office page the wash is gone and they would be
+ * clear): opening the Office page changes nothing around the floor. */
+:root[data-office-backdrop] [data-testid="app-sidebar"],
+:root[data-office-backdrop] [data-testid="settings-sidebar"],
+:root[data-office-backdrop]
   [data-testid="community-rail"].bg-sidebar {
   background-color: hsl(var(--sidebar-background) / 0.9);
 }
@@ -477,10 +478,10 @@
 /* …and the top bar above the sidebar (or above the server rail alone, when the
  * sidebar is collapsed) gets the same coat, so they read as one panel up to
  * the window's top edge. */
-:root[data-office-backdrop][data-office-focus]
+:root[data-office-backdrop]
   [class*="sidebar-wrapper"]:has([data-testid="community-rail"].bg-sidebar)
   [data-testid="app-top-chrome"]::before,
-:root[data-office-backdrop][data-office-focus]
+:root[data-office-backdrop]
   [class*="sidebar-wrapper"]:has([data-state="expanded"][data-side="left"])
   [data-testid="app-top-chrome"]::before {
   content: "";
@@ -494,10 +495,11 @@
   background-color: hsl(var(--sidebar-background) / 0.9);
 }
 
-/* On the Office page the floor is a panel inset beside the server rail (and
- * the open sidebar) and under the top bar, like the other pages' content,
- * instead of running under them, so nothing on it is cut off. */
-:root[data-office-backdrop][data-office-focus]:has(
+/* The floor is a panel inset beside the server rail and under the top bar,
+ * like the pages' content, on every page: nothing on it is cut off, and it
+ * stays put when the Office page opens (it used to run under the rail
+ * behind other pages and slide in, so the way in wasn't seamless). */
+:root[data-office-backdrop]:has(
     [data-testid="community-rail"].bg-sidebar
   )
   .office-backdrop-layer {
@@ -507,18 +509,13 @@
   box-shadow: 0 0 0 1px hsl(var(--border) / 0.7);
 }
 /* The top bar runs the whole width over it, in the rail's coat. */
-:root[data-office-backdrop][data-office-focus]
+:root[data-office-backdrop]
   [class*="sidebar-wrapper"]:has([data-testid="community-rail"].bg-sidebar)
   [data-testid="app-top-chrome"]::before {
   width: 100%;
 }
-:root[data-office-backdrop][data-office-focus]:has(
-    [data-state="expanded"][data-side="left"] [data-testid="app-sidebar"]
-  )
-  .office-backdrop-layer {
-  /* The rail (3.5rem) and the sidebar beside it. */
-  left: calc(3.5rem + var(--sidebar-width, 300px));
-}
+/* An open sidebar lies over the floor in its translucent coat (it used to
+ * push the floor aside on the Office page, leaving a blank strip under it). */
 
 @media (prefers-reduced-motion: reduce) {
   .office-backdrop-layer,
