@@ -62,6 +62,8 @@ A running log from an unattended night of testing, fixing and reviewing. Newest 
 - Learn courses are global, not per server; the Dutch course shows in Boat Bike as well as Wittenborg.
 - The office test suite has 17 environmental failures (path containment under the packaged-app file layout).
 
+- **Night 3, ~03:00: the app's page crashed while nobody was using it.** The window stayed "responding" and the agents' processes kept running, but the page's renderer process was gone (new renderers had used seconds of CPU; the old one thousands) and the debugger could no longer run anything in it. No Windows crash record. Free memory was 5.4 GB, so probably not memory pressure. The Office's own scheduling partly runs in that page (dormancy, restore checks), so a dead page can stall the team. Next: have the app notice a dead page (Tauri/WebView2 process-failed event) and reload it by itself.
+
 ## Verified live
 
 - The watch view stayed open after its agent finished, and moved on to the next workers on the same model: one stream with two agents, the faceted hull rendered in the 3D editor, an "In this file" list with both of them, and their name flags.
