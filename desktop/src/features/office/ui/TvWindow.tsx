@@ -103,6 +103,22 @@ export function TvWindow() {
     void invoke("tv_tab_open", { id, url }).catch(() => undefined);
   }, []);
 
+  // A link that opens a new window (on any page of the TV) opens as a new
+  // Browser tab, and the TV switches to the Browser.
+  React.useEffect(() => {
+    if (!isTauri()) return;
+    let stop: (() => void) | undefined;
+    let gone = false;
+    void listen<{ from: string; url: string }>("tv-new-tab", (event) => {
+      addTab(event.payload.url);
+      setScreenApp("browser");
+    }).then((unlisten) => (gone ? unlisten() : (stop = unlisten)));
+    return () => {
+      gone = true;
+      stop?.();
+    };
+  }, [addTab]);
+
   const launch = (app: App) => {
     if (app.id === "browser") {
       if (tabs.length === 0) addTab(app.url);

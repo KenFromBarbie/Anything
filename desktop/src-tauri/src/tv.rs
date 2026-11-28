@@ -56,7 +56,18 @@ pub async fn tv_tab_open(app: AppHandle, id: String, url: String) -> Result<(), 
             });
         }
     });
-    let builder = builder.initialization_script(AD_SCRIPT);
+    // Links that open a new window (target=_blank, window.open) become a new
+    // Browser tab on the TV; ad pop-ups are dropped.
+    let opener = app.clone();
+    let from = id.clone();
+    let builder = builder
+        .initialization_script(AD_SCRIPT)
+        .on_new_window(move |url, _features| {
+            if !is_ad(url.as_str()) {
+                let _ = opener.emit("tv-new-tab", json!({ "from": from, "url": url.as_str() }));
+            }
+            tauri::webview::NewWindowResponse::Deny
+        });
     let webview = window
         .add_child(builder, LogicalPosition::new(0.0, 0.0), LogicalSize::new(800.0, 450.0))
         .map_err(|e| format!("could not open the TV: {e}"))?;
