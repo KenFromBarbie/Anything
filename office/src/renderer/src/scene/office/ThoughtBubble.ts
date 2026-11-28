@@ -107,7 +107,8 @@ export class ThoughtBubble {
       this.dotsPhase = 0;
       this.label.text = '.';
     } else {
-      const display = tool ? `${toolIcon(tool)} ${text}` : text;
+      const clean = tidyActivity(text);
+      const display = tool ? `${toolIcon(tool)} ${clean}` : clean;
       // Word-wrap (style.wordWrap) handles the horizontal fit, so the card can no
       // longer overflow; we only cap the raw length so a very long action wraps to
       // a few lines rather than a wall of text.
@@ -274,4 +275,16 @@ export class ThoughtBubble {
     puff(baseX, this.bgH + 4, 3);
     puff(baseX - 5, this.bgH + 9, 2);
   }
+}
+
+/** What the bubble says, readable at a glance: an activity line can carry the
+ *  terminal's detail after it ("drain inbox · 5s └ $ cd \"C:/Users/…\""),
+ *  and commands carry whole folder paths (the owner's user name included).
+ *  Keep the activity, drop that detail, and shorten paths to their last part. */
+export function tidyActivity(text: string): string {
+  let t = text.split(/\s+[·└]\s|\s*└/)[0] ?? text;
+  t = t.replace(/^\s*(\$\s*)?cd\s+("[^"]*"|\S+)\s*(&&|;)\s*/i, '$1');
+  t = t.replace(/"?(?:[A-Za-z]:)?[\\/](?:[^\s"'\\/]+[\\/])+([^\s"'\\/]*)"?/g, (_m, last: string) => last || '…');
+  t = t.replace(/\s+/g, ' ').trim();
+  return t || text.trim();
 }

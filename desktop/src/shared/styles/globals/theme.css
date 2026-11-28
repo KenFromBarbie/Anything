@@ -476,15 +476,12 @@
   content: "";
   position: absolute;
   inset: 0 auto 0 0;
-  width: 3.5rem;
+  /* The whole width: sized to the sidebar it stopped short of the rail
+   * beside it, a dark notch over the floor's corner. */
+  width: 100%;
   z-index: -1;
   pointer-events: none;
   background-color: hsl(var(--sidebar-background) / 0.9);
-}
-:root[data-office-backdrop][data-office-focus]
-  [class*="sidebar-wrapper"]:has([data-state="expanded"][data-side="left"])
-  [data-testid="app-top-chrome"]::before {
-  width: var(--sidebar-width);
 }
 
 /* On the Office page the floor is a panel inset beside the server rail (and

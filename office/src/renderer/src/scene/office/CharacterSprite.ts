@@ -61,6 +61,7 @@ export class CharacterSprite {
    */
   setSeatedCrop(cropPx: number): void {
     if (cropPx <= 0) {
+      this.setChairBack(false);
       if (this.cropMask) {
         this.sprite.mask = null;
         this.cropMask.visible = false;
@@ -81,6 +82,33 @@ export class CharacterSprite {
       .fill(0xffffff);
     this.cropMask.visible = true;
     this.sprite.mask = this.cropMask;
+  }
+
+  private chairBack: Graphics | null = null;
+
+  /**
+   * A chair back in front of an agent seated with its back to the viewer, a
+   * little wider and taller than the body: the stool on the floor is smaller
+   * than the agent and disappeared behind it, so the agent read as standing.
+   */
+  setChairBack(on: boolean): void {
+    if (!on) {
+      if (this.chairBack) this.chairBack.visible = false;
+      return;
+    }
+    if (!this.chairBack) {
+      const g = new Graphics();
+      // In sprite pixels, feet at the origin; the seated crop shows the body
+      // down to y = -11, so the back covers the hips and stands on the floor.
+      g.roundRect(-9, -17, 18, 13, 3).fill(0xc99550).stroke({ color: 0x3d2a17, width: 1 });
+      g.rect(-8, -16, 16, 2).fill(0xdcae6c); // top rail catching the light
+      g.rect(-8, -8, 16, 3).fill(0xa8743a);  // shade at the seat
+      g.rect(-7, -4, 2, 4).fill(0x3d2a17);   // legs
+      g.rect(5, -4, 2, 4).fill(0x3d2a17);
+      this.container.addChild(g);
+      this.chairBack = g;
+    }
+    this.chairBack.visible = true;
   }
 
   private getFrames(direction: Direction, anim: AnimState): Texture[] {

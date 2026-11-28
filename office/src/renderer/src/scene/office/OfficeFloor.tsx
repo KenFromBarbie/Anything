@@ -163,7 +163,8 @@ function loadTexture(url: string): Promise<Texture> {
  *  with nothing concrete yet — the bubble renders an animated "…" for that. */
 function liveActivity(agent: Agent, fallback = ''): string {
   const action = (agent.action || '').trim();
-  if (action) return action;
+  // "idle" is a status, not something to show in a thought.
+  if (action && action.toLowerCase() !== 'idle') return action;
   return firstWords(agent.lastPrompt) || fallback;
 }
 
@@ -1896,7 +1897,12 @@ export function OfficeFloor() {
               c.cheer();
               c.showThought(t(CHEER_KEYS[Math.floor(Math.random() * CHEER_KEYS.length)]));
             }
-            else { c.startWandering(); c.showThought(liveActivity(agent, t('office.activity.idle'))); }
+            else {
+              // Idle needs no bubble: a floor of "idle" clouds was noise, and a
+              // team walking in together stacked them into a column.
+              c.startWandering();
+              c.hideThought();
+            }
             break;
         }
       };

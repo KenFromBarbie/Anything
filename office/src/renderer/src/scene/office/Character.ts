@@ -92,6 +92,7 @@ export class Character {
   private idleWanderDelay = 1 + Math.random() * 3;
   // Idle 30/30 loop state (see constants above). Active only between tasks.
   private idleLoop = false;
+  private startSeated = false;
   private idleLoopPhase: 'linger' | 'toDesk' | 'resting' = 'linger';
   private idleLoopTimer = 0;
   private direction: Direction = 'down';
@@ -144,6 +145,9 @@ export class Character {
 
     // Appear at the spawn tile (the door) and walk in from there.
     const start = options.spawnTile ?? this.deskTile;
+    // Placed at its own seat (the floor was rebuilt): it is already sitting
+    // there, not standing on the chair until the idle loop moves it.
+    this.startSeated = start.x === this.deskTile.x && start.y === this.deskTile.y;
     const pos = this.mapRenderer.tileToPixel(start.x, start.y);
     this.px = pos.x + this.mapRenderer.tileSize / 2;
     this.py = pos.y + this.mapRenderer.tileSize;
@@ -194,6 +198,7 @@ export class Character {
   }
 
   walkToAndThen(tile: { x: number; y: number }, callback: () => void): void {
+    this.startSeated = false;
     this.idleLoop = false; // a directed walk-and-do (e.g. a café break) owns the avatar
     this.arrivalCallback = callback;
     this.moveTo(tile);
@@ -210,6 +215,7 @@ export class Character {
    *  `working` toggles the pulsing focus halo. This is the default pose — agents
    *  stay seated unless blocked. */
   sitAtDesk(working: boolean): void {
+    this.startSeated = false;
     this.idleLoop = false;     // an explicit desk command ends the idle loop
     this.walkToDeskAndSit(working);
   }
@@ -256,6 +262,7 @@ export class Character {
     }
     this.sprite.setPosition(this.px + dx, this.py + dy);
     this.sprite.setSeatedCrop(dir === 'down' ? SEAT_LEG_CROP : dir === 'up' ? SEAT_BACK_CROP : SEAT_SIDE_CROP);
+    this.sprite.setChairBack(dir === 'up');
   }
 
   /** Sit on a café seat at the CURRENT tile, facing `dir`. The agent must have
@@ -302,6 +309,15 @@ export class Character {
    *  to them until the agent is given work again. */
   startWandering(): void {
     if (this.idleLoop && this.wandering) return; // already in the linger phase
+    if (this.startSeated) {
+      // Begin with the rest at the desk, then roam as usual.
+      this.startSeated = false;
+      this.idleLoop = true;
+      this.idleLoopPhase = 'resting';
+      this.idleLoopTimer = 0;
+      this.applySit();
+      return;
+    }
     // (Re)enter the idle loop at its linger phase, then begin roaming.
     this.idleLoop = true;
     this.idleLoopPhase = 'linger';
