@@ -326,6 +326,8 @@ export function OfficeFloor() {
     appRef.current = app;
 
     const runtimes = new Map<string, Runtime>();
+    // For inspecting the live floor from the app's dev tools.
+    (window as unknown as { __officeRuntimes?: unknown }).__officeRuntimes = runtimes;
     const seatClaims = new Set<number>();
     // In-flight message envelopes (sender desk → recipient desk). Capped so a
     // broadcast doesn't bury the floor in paper.
@@ -1372,6 +1374,19 @@ export function OfficeFloor() {
       // Props that do something when clicked: a printer opens the export of
       // the shared files in the app.
       for (const o of mapRenderer.getObjects('props')) {
+        if (o.name === 'tv') {
+          // A wall-mounted TV: a slim black set, its screen glowing a little.
+          const tv = new Graphics();
+          tv.eventMode = 'none';
+          const x = o.x + 1, y = o.y + 3, w = (o.width ?? 32) - 2, h = 18;
+          tv.rect(x + w / 2 - 3, y - 2, 6, 2).fill(0x3a3d42);           // mount
+          tv.roundRect(x, y, w, h, 2).fill(0x111214);                      // set
+          tv.rect(x + 2, y + 2, w - 4, h - 4).fill(0x1d3557);              // screen
+          tv.rect(x + 2, y + 2, w - 4, 4).fill({ color: 0x457b9d, alpha: 0.7 });
+          tv.rect(x + w - 6, y + h - 2, 2, 1).fill(0xe63946);              // power light
+          tv.zIndex = o.y;
+          charLayer.addChild(tv);
+        }
         const hit = new Graphics();
         hit.rect(o.x, o.y, o.width ?? 16, o.height ?? 16).fill({ color: 0xffffff, alpha: 0.001 });
         hit.eventMode = 'static';

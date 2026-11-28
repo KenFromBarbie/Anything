@@ -1,3 +1,4 @@
+import { openTv } from "@/features/office/ui/TvWindow";
 import { openExportFiles } from "@/features/files/ui/ExportFilesDialog";
 import { openCustomizeOffice } from "@/features/office/ui/CustomizeOfficeDialog";
 import * as React from "react";
@@ -198,6 +199,7 @@ export function OfficeScreen() {
         if (msg.prop === "printer") openExportFiles();
         if (msg.prop === "ceo-desk") openCustomizeOffice();
         if (msg.prop === "bookshelf") window.location.hash = "#/files";
+        if (msg.prop === "tv") openTv();
         return;
       }
       if (msg.type === "navigate") {

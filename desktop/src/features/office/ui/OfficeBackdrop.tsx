@@ -1,3 +1,4 @@
+import { openTv } from "@/features/office/ui/TvWindow";
 import { openExportFiles } from "@/features/files/ui/ExportFilesDialog";
 import { openCustomizeOffice } from "@/features/office/ui/CustomizeOfficeDialog";
 import * as React from "react";
@@ -167,6 +168,7 @@ export function OfficeBackdrop({ community }: { community?: string }) {
       }
       if (msg.type === "prop-click" && msg.prop === "printer") openExportFiles();
       if (msg.type === "prop-click" && msg.prop === "ceo-desk") openCustomizeOffice();
+      if (msg.type === "prop-click" && msg.prop === "tv") openTv();
       if (msg.type === "prop-click" && msg.prop === "bookshelf")
         window.location.hash = "#/files";
       if (msg.type === "navigate" && msg.page === "settings") {

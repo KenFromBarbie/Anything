@@ -116,6 +116,12 @@ export class ThoughtBubble {
         ? display.slice(0, MAX_CHARS - 1).trimEnd() + '…'
         : display;
     }
+    // Nothing to say (a line that was only terminal detail, a glyph the font
+    // can't draw): no bubble, rather than an empty white pill on the floor.
+    if (!this.isThinking && (!this.label.text.trim() || this.label.width < 2 || this.label.height < 2)) {
+      this.hide();
+      return;
+    }
     this.redraw();
     this.reveal();
   }

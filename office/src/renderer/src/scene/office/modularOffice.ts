@@ -111,6 +111,8 @@ const WING_TOP = { x: 25, w: 9 };
 const WING = { x: 24, w: 10 };
 const DESK_SRC_X = 5;         // a desk: x 5–7, rows 11–14 (front) and 16–19 (back)
 const DESK_W = 3;
+/** Empty pixels at each side of the desk art (tiles 2 and 4 of the sheet). */
+const DESK_INSET = 4;
 const STRIP_W = 4;            // an amenity strip; its column 0 is a walkway
 const DOOR_SRC_X = 16;        // the entrance gap in the bottom wall
 const H0 = 22;                // the hand-drawn map's height
@@ -468,6 +470,9 @@ export function buildModularOffice(source: MapJson, headcount: Headcount): Modul
 
   // ── top row ─────────────────────────────────────────────────────────────
   copy(0, 0, LEFT_W, TOP_ROWS, 0, 0);
+  // A TV on the CEO office's back wall, over the calendar: click it to
+  // watch (the app opens it).
+  props.push({ ...object('tv', 5, 1, 2, 2), x: 4 * 16 + 8 });
   // The CEO sits behind the desk (3, 4); the visitor's chair in front of it
   // read as a second desk chair. Only the desk stays.
   set('furniture-below', 3, 6, 0);
@@ -611,9 +616,11 @@ export function buildModularOffice(source: MapJson, headcount: Headcount): Modul
         // neighbours) and the spine between the two desks. Each chair is
         // reached from its aisle, not through the side panels.
         if (plan.cubicles) {
-          if (band[i - 1]?.kind !== 'desks') partitions.push(object('partition', cell.x, y0 + 1, 0, 7));
-          partitions.push(object('partition', cell.x + DESK_W, y0 + 1, 0, 7));
-          partitions.push(object('partition', cell.x, y0 + 4, DESK_W, 0));
+          // Snug against the desks: their art leaves DESK_INSET pixels empty
+          // at each side of its three tiles, so each pod has its own panels.
+          const side = (px: number) => ({ ...object('partition', cell.x, y0 + 1, 0, 7), x: px });
+          partitions.push(side(cell.x * 16 + DESK_INSET - 1), side((cell.x + DESK_W) * 16 - DESK_INSET + 1));
+          partitions.push({ ...object('partition', cell.x, y0 + 4, DESK_W, 0), x: cell.x * 16 + DESK_INSET, width: DESK_W * 16 - 2 * DESK_INSET });
           for (const seatRow of [y0 + 1, y0 + 6]) {
             set('collision', cell.x, seatRow, 1);
             set('collision', cell.x + DESK_W - 1, seatRow, 1);

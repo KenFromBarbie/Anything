@@ -204,11 +204,60 @@ mod imp {
         Ok(())
     }
 
+    /// Memory and what the agents are running, for the dashboard.
+    pub fn stats() -> super::HarnessStats {
+        use windows_sys::Win32::System::SystemInformation::{GlobalMemoryStatusEx, MEMORYSTATUSEX};
+        let mut mem: MEMORYSTATUSEX = unsafe { std::mem::zeroed() };
+        mem.dwLength = std::mem::size_of::<MEMORYSTATUSEX>() as u32;
+        unsafe { GlobalMemoryStatusEx(&mut mem) };
+        let me = std::process::id();
+        let procs = processes();
+        let mut agents = 0;
+        let mut programs = 0;
+        for (pid, (_, name)) in &procs {
+            if *pid == me || !descends_from(*pid, me, &procs) {
+                continue;
+            }
+            match name.as_str() {
+                "claude.exe" | "codex.exe" | "gemini.exe" | "kimi.exe" | "opencode.exe" => agents += 1,
+                "node.exe" | "cmd.exe" | "conhost.exe" | "powershell.exe" | "pwsh.exe" | "bash.exe" | "msedgewebview2.exe"
+                | "git.exe" | "openconsole.exe" => {}
+                _ => programs += 1,
+            }
+        }
+        super::HarnessStats {
+            mem_total: mem.ullTotalPhys,
+            mem_free: mem.ullAvailPhys,
+            agents,
+            programs,
+        }
+    }
+
     pub fn close(hwnd: i64) {
         unsafe {
             PostMessageW(hwnd as HWND, WM_CLOSE, 0 as WPARAM, 0 as LPARAM);
         }
     }
+}
+
+#[derive(Clone, Serialize, Default)]
+#[serde(rename_all = "camelCase")]
+pub struct HarnessStats {
+    pub mem_total: u64,
+    pub mem_free: u64,
+    /// Agent processes (Claude Code and the like) running under the app.
+    pub agents: u32,
+    /// Other programs they started (builds, tests, games, tools).
+    pub programs: u32,
+}
+
+/// Memory and what the agents are running, for the dashboard.
+#[tauri::command]
+pub fn harness_stats() -> HarnessStats {
+    #[cfg(target_os = "windows")]
+    return imp::stats();
+    #[cfg(not(target_os = "windows"))]
+    HarnessStats::default()
 }
 
 /// Start watching for windows the agents' programs open.

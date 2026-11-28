@@ -19,6 +19,7 @@ import {
 import { useAppNavigation } from "@/app/navigation/useAppNavigation";
 import { useBackForwardControls } from "@/app/navigation/useBackForwardControls";
 import { useCommunityNavigationTransitions } from "@/app/useCommunityNavigationTransitions";
+import { setCompanies } from "@/features/dashboard/lib/companies";
 import { useLiveHomeFeedActions } from "@/app/useLiveHomeFeedActions";
 import { useChannelBrowserDialog } from "@/app/useChannelBrowserDialog";
 import { useMarkAsReadShortcuts } from "@/app/useMarkAsReadShortcuts";
@@ -195,6 +196,14 @@ export function AppShell() {
     selectedChannelId,
     selectedView,
   });
+  // The dashboard works across companies: give it the list and the switch.
+  React.useEffect(() => {
+    setCompanies({
+      list: communitiesHook.communities,
+      activeId: communitiesHook.activeCommunity?.id ?? null,
+      switchTo: handleSwitchCommunity,
+    });
+  }, [communitiesHook.communities, communitiesHook.activeCommunity?.id, handleSwitchCommunity]);
   // Settings lives in history so back returns to the previous app entry.
   const settingsOpen = location.pathname === "/settings";
   const rawLocationSearchSection = (location.search as { section?: unknown })

@@ -24,6 +24,8 @@ import {
   Ticket,
   Trash2,
 } from "lucide-react";
+import { LayoutDashboard } from "lucide-react";
+import { useNavigate, useRouterState } from "@tanstack/react-router";
 import * as React from "react";
 
 import type { Community } from "@/features/communities/types";
@@ -442,6 +444,7 @@ export function CommunityRail({
         data-layout={layout}
         data-testid="community-rail"
       >
+        <DashboardButton inRow={inRow} />
         <DndContext
           onDragEnd={handleDragEnd}
           onDragStart={handleDragStart}
@@ -527,5 +530,38 @@ export function CommunityRail({
         ) : null}
       </nav>
     </RailRowContext.Provider>
+  );
+}
+
+/** Above the companies, as Discord's home: the dashboard of every company. */
+function DashboardButton({ inRow }: { inRow: boolean }) {
+  const navigate = useNavigate();
+  const active = useRouterState({ select: (state) => state.location.pathname === "/dashboard" });
+  return (
+    <>
+      <Tooltip>
+        <TooltipTrigger asChild>
+          <button
+            aria-current={active ? "page" : undefined}
+            aria-label="Dashboard"
+            className={cn(
+              "flex h-9 w-9 shrink-0 items-center justify-center outline-hidden transition-all focus:outline-none focus-visible:outline-none",
+              active
+                ? "rounded-xl bg-primary text-primary-foreground"
+                : "rounded-2xl bg-sidebar-accent/60 text-sidebar-foreground/80 hover:rounded-xl hover:bg-primary/80 hover:text-primary-foreground",
+            )}
+            data-testid="community-rail-dashboard"
+            onClick={() => void navigate({ to: "/dashboard" })}
+            type="button"
+          >
+            <LayoutDashboard className="h-4 w-4" />
+          </button>
+        </TooltipTrigger>
+        <TooltipContent side={inRow ? "bottom" : "right"} sideOffset={8}>
+          Dashboard: every company
+        </TooltipContent>
+      </Tooltip>
+      {inRow ? null : <div className="h-px w-6 shrink-0 bg-sidebar-border" />}
+    </>
   );
 }

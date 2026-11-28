@@ -1,5 +1,6 @@
 #![recursion_limit = "256"] // Deep Tauri command futures exceed the default layout query depth.
 mod agent_windows;
+mod tv;
 mod ai_accounts;
 mod app_menu;
 mod app_state;
@@ -658,6 +659,12 @@ pub fn run() {
             office_desk::browser_place,
             agent_windows::agent_window_place,
             agent_windows::agent_window_close,
+            agent_windows::harness_stats,
+            tv::tv_tab_open,
+            tv::tv_tab_place,
+            tv::tv_tab_navigate,
+            tv::tv_tab_go,
+            tv::tv_tab_close,
             office_desk::browser_navigate,
             office_desk::browser_go,
             office_desk::browser_state,
