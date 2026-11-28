@@ -1,4 +1,5 @@
 import { isTauri } from "@tauri-apps/api/core";
+import { AgentWindows } from "@/features/office/ui/AgentWindows";
 import { OfficeBackdrop } from "@/features/office/ui/OfficeBackdrop";
 import { emit } from "@tauri-apps/api/event";
 import { QueryClientProvider } from "@tanstack/react-query";
@@ -651,6 +652,8 @@ function CommunityApp({
         <OfficeBackdrop community={communityApplied ? communityKey : undefined} />
       ) : null}
       {appContent}
+      {/* Windows the agents' programs open, inside the app. */}
+      <AgentWindows />
       {transaction ? (
         <div
           className={isEnteringCurtain ? "fixed inset-0 z-50" : undefined}

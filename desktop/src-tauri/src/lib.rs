@@ -1,4 +1,5 @@
 #![recursion_limit = "256"] // Deep Tauri command futures exceed the default layout query depth.
+mod agent_windows;
 mod ai_accounts;
 mod app_menu;
 mod app_state;
@@ -261,6 +262,8 @@ pub fn run() {
         .manage(channel_head_cache::ChannelHeadCacheStore::default())
         .setup(move |app| {
             let app_handle = app.handle().clone();
+            // Windows the agents' programs open show inside the app.
+            agent_windows::watch(app_handle.clone());
             // Windows: the taskbar showed a generic icon (the process started
             // from another app's shell was grouped under no identity of its
             // own). Give the app its own taskbar identity and its icon.
@@ -653,6 +656,8 @@ pub fn run() {
             lesson_voice::lesson_speak,
             office::office_connect,
             office_desk::browser_place,
+            agent_windows::agent_window_place,
+            agent_windows::agent_window_close,
             office_desk::browser_navigate,
             office_desk::browser_go,
             office_desk::browser_state,
