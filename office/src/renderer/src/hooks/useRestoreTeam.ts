@@ -300,7 +300,20 @@ export function useRestoreTeam(config?: HarnessConfig | null): RestoreTeamState 
         if (!waiting) return;
         // A large team waits in the restore menu instead (AUTO_RESTORE_MAX),
         // unless the owner chose to always restore everyone.
-        if (waiting > AUTO_RESTORE_MAX && !latestConfig?.autoRestoreAll) { autoStarted = true; return; }
+        if (waiting > AUTO_RESTORE_MAX && !latestConfig?.autoRestoreAll) {
+          autoStarted = true;
+          // The managers still think these workers are on their tasks: tell the
+          // CEO who didn't come back, so unfinished work is re-hired instead of
+          // waited on forever.
+          const names = useStore.getState().restorableAgents.map((x) => x.name);
+          void window.cth.hiveSend({
+            to: 'god',
+            act: 'inform',
+            subject: 'Workers did not come back after the restart',
+            body: `The app restarted. These workers were not brought back (the owner restores a team this size by hand): ${names.join(', ')}. Anyone you or your executives were still waiting on is gone with their open work. Check the board: for each unfinished task, have its executive hire a new worker (it can read what the last one left in the files), or tell the owner if they should restore them instead.`,
+          }, 'system').catch(() => {});
+          return;
+        }
         // Latch BEFORE the await so the other mount point's timer, which may
         // fire in this same tick, sees it.
         autoStarted = true;
