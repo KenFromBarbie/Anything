@@ -57,6 +57,7 @@ export function OfficeBackdrop({ community }: { community?: string }) {
   // The mirror needs the main Office running (it copies its state). It reads
   // the board and the mail from an Office too, so on a server switch it moves
   // to that server's Office: the same frame, a new connection (no reload).
+  // biome-ignore lint/correctness/useExhaustiveDependencies: a server switch is the trigger
   React.useEffect(() => {
     if (!enabled || !isTauri()) return;
     startOffice();
