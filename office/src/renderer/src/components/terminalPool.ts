@@ -137,7 +137,12 @@ export function acquireTerminal(ptyId: string, theme?: ThemeMap, fontSize = 14):
     lineHeight: 1.0,
     cursorBlink: true,
     cursorStyle: 'block',
-    scrollback: 100000,
+    // Each line holds a cell per column in an ArrayBuffer (outside the JS
+    // heap): 100,000 lines at ~160 columns was ~190 MB per agent, and Claude
+    // Code's redraws keep pushing frames into it, so the app's page grew to
+    // 4-5 GB overnight with a dozen agents. The agent's own transcript keeps
+    // its history; the terminal keeps the last screens.
+    scrollback: 5000,
     // Guarantee legible text no matter what colors a running program sets.
     // When a program paints a coloured cell background (e.g. a git-diff add line
     // with a green bg, or a yellow-highlighted line) while leaving the default
