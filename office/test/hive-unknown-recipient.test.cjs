@@ -80,3 +80,16 @@ test('an unknown recipient does not stop the rest of a broadcast', async (t) => 
   assert.deepEqual(msg.delivered, ['jim-1']);
   assert.equal(entries(hive, 'drop').filter((e) => e.to === 'ghost-1').length, 1);
 });
+
+test('a message to several recipients reaches each of them', async (t) => {
+  const { hive } = await floor(t);
+  await hive.ensureAgent({ id: 'pam-1', name: 'Pam', provider: 'claude', cwd: hive.root() });
+
+  // A CEO briefing several executives at once: as a list, and comma-separated.
+  hive.send({ to: ['jim-1', 'pam-1'], act: 'request', subject: 'brief A' }, 'god-1');
+  hive.send({ to: 'jim-1, pam-1', act: 'request', subject: 'brief B' }, 'god-1');
+
+  assert.deepEqual(hive.inbox('jim-1').map((m) => m.subject).sort(), ['brief A', 'brief B']);
+  assert.deepEqual(hive.inbox('pam-1').map((m) => m.subject).sort(), ['brief A', 'brief B']);
+  assert.equal(hive.inbox('god-1').length, 0, 'nothing bounced');
+});

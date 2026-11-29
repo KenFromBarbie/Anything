@@ -1604,6 +1604,19 @@ export class HiveManager {
   }
 
   private routeMessage(msg: HiveMessage): void {
+    // Several recipients at once (`"to": ["kelly", "pam"]` or "kelly, pam"):
+    // the schema names one, so the list was looked up as a single agent and
+    // delivered to nobody, silently (a CEO's briefs to three executives were
+    // lost this way). Deliver a copy to each instead.
+    const to = msg.to as unknown;
+    const many = Array.isArray(to)
+      ? to.map(String)
+      : typeof to === 'string' && to.includes(',') ? to.split(',') : null;
+    if (many) {
+      const recipients = [...new Set(many.map((r) => r.trim()).filter(Boolean))];
+      for (const r of recipients) this.routeMessage({ ...msg, to: r });
+      return;
+    }
     if (msg.hops > HOP_CAP) {
       // loop guard — drop a runaway message rather than let agents ping-pong.
       // There's no human queue to fall back on; the god agent owns conflicts.
