@@ -200,8 +200,13 @@ export function TvWindow() {
   };
 
   const turnOff = () => {
-    // Nothing keeps playing out of sight.
-    for (const id of allPages) void invoke("tv_tab_go", { id, action: "pause" }).catch(() => undefined);
+    // Off is off: its pages close (a YouTube page holds hundreds of MB, and
+    // nothing keeps playing out of sight). Switching it on starts fresh.
+    void invoke("tv_close_all").catch(() => undefined);
+    setTabs([]);
+    setCurrent(null);
+    setAppPages({});
+    setScreenApp("home");
     setOn(false);
   };
 
