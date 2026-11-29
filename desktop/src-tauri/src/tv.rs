@@ -164,6 +164,21 @@ fn is_ad(url: &str) -> bool {
 /// starts playing.
 const AD_SCRIPT: &str = r#"(function () {
   if (window.__tvAdblock) return; window.__tvAdblock = true;
+  // A link that would open a new window opens here instead (the TV's Back
+  // returns): link lists like TBCPL also fire an ad pop-up on the same click,
+  // which is blocked, and the real link was lost with it. Capture phase, so
+  // the page's own click handlers (the pop-under ones) never see the click.
+  document.addEventListener('click', function (e) {
+    if (e.defaultPrevented || e.button !== 0 || e.ctrlKey || e.metaKey || e.shiftKey) return;
+    var a = e.target && e.target.closest ? e.target.closest('a[href]') : null;
+    if (!a) return;
+    var target = (a.getAttribute('target') || '').toLowerCase();
+    if (target !== '_blank' && target !== '_new') return;
+    if (!/^https?:/i.test(a.href)) return;
+    e.preventDefault();
+    e.stopImmediatePropagation();
+    location.href = a.href;
+  }, true);
   var css = 'ytd-ad-slot-renderer,ytd-in-feed-ad-layout-renderer,ytd-promoted-sparkles-web-renderer,ytd-display-ad-renderer,ytd-banner-promo-renderer,ytd-statement-banner-renderer,ytd-companion-slot-renderer,ytd-action-companion-ad-renderer,ytd-player-legacy-desktop-watch-ads-renderer,#player-ads,#masthead-ad,.ytp-ad-overlay-container,.ytp-ad-message-container,ytd-search-pyv-renderer,ytd-reel-video-renderer:has(.ytd-ad-slot-renderer),ins.adsbygoogle,[id^="google_ads_"],[class*="ad-banner"]{display:none!important}';
   function addCss(){ if (!document.head) return setTimeout(addCss, 50); var s=document.createElement('style'); s.textContent=css; document.head.appendChild(s); }
   addCss();

@@ -1595,6 +1595,19 @@ export class HiveManager {
     return true;
   }
 
+  /** Ask for a resting agent back (HIVE_ROOT/restore-requests, which the
+   *  Office picks up as it does the CEO's own requests). Best-effort. */
+  private requestRestore(id: string, reason: string): void {
+    const root = this.root();
+    if (!root) return;
+    try {
+      const dir = join(root, 'restore-requests');
+      mkdirSync(dir, { recursive: true });
+      this.atomicWriteJson(join(dir, `mail-${id}.json`), { ids: [id] });
+      this.appendLog({ kind: 'restore-request', agentId: id, reason: `mail ${reason}` });
+    } catch { /* the sender can still restore it */ }
+  }
+
   /** Inject a message directly (used by the orchestrator / UI / tests). */
   send(partial: Partial<HiveMessage>, from = 'system'): HiveMessage {
     const msg = this.normalize(partial, from);
@@ -1687,7 +1700,15 @@ export class HiveManager {
         } else delivered.push(t);
         continue;
       }
-      if (this.deliver(msg, t)) { delivered.push(t); continue; }
+      if (this.deliver(msg, t)) {
+        delivered.push(t);
+        // Mail to a resting (archived) agent sat in its inbox with nobody to
+        // read it, while the sender took it as delivered. Ask for it back the
+        // way the CEO would (a restore request; the memory floor still
+        // applies, and a refusal is reported to the CEO).
+        if (t !== godId && reg.agents[t]?.archived) this.requestRestore(t, msg.id);
+        continue;
+      }
       // No agents/<t>/inbox — an id that isn't on the floor. This was the one
       // delivery failure with neither bounce nor log, so the sender saw a routed
       // message and the mail simply ceased to exist. Record the drop beside the

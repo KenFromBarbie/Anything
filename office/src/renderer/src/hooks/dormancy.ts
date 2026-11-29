@@ -2,7 +2,19 @@ import { useEffect } from 'react';
 import { useStore, type Agent } from '@/store/store';
 import { restartAgent } from '@/components/agentRestart';
 import { acquireTerminal } from '@/components/terminalPool';
-import { restoreFromHost } from './useRestoreTeam';
+import { lastRestoreNote, restoreFromHost } from './useRestoreTeam';
+
+/** Tell the CEO a restore it asked for didn't (fully) happen: the request
+ *  file is used up, so without this the CEO waits on people who never come
+ *  (overnight, low memory refused them and only the console knew). */
+function tellCeoRestoreFailed(asked: string, why: string): void {
+  void window.cth.hiveSend({
+    to: 'god',
+    act: 'inform',
+    subject: 'Restore not done',
+    body: `Your restore request (${asked}) didn't fully go through: ${why}. Nobody refused on purpose. Try again later (write a new restore request), or carry on with who is on the floor.`,
+  }, 'system').catch(() => undefined);
+}
 
 /**
  * Dormant floor workers: a hired worker that has sat idle for a while has its
@@ -90,7 +102,15 @@ export function useCeoRestores(enabled: boolean): void {
           const ids = r.all ? undefined : r.ids.filter((id) => restorableAgents.some((a) => a.id === id));
           if (ids && ids.length === 0) continue;
           if (restorableAgents.length === 0) continue;
-          await restoreFromHost(ids).catch((err) => console.error('[restore] CEO restore failed', err));
+          const asked = r.all ? 'the whole team' : (ids ?? []).join(', ');
+          try {
+            await restoreFromHost(ids);
+            const note = lastRestoreNote();
+            if (note && /fail|refus|not enough/i.test(note)) tellCeoRestoreFailed(asked, note);
+          } catch (err) {
+            console.error('[restore] CEO restore failed', err);
+            tellCeoRestoreFailed(asked, err instanceof Error ? err.message : String(err));
+          }
         }
       } catch {
         /* the Office is still starting: next tick */
