@@ -91,7 +91,9 @@ function AgentWindowPanel({
         width: r?.width ?? 1,
         height: r?.height ?? 1,
         visible: !!r && !minimized,
-      }).catch(() => undefined);
+        // A window the app can't take in (one running with more rights) or
+        // one already gone: drop the panel and leave the window alone.
+      }).catch(() => onClosed());
     };
     place();
     if (!el) return;

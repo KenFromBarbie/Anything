@@ -41,14 +41,70 @@ mod imp {
     static SEEN: Mutex<Option<HashSet<i64>>> = Mutex::new(None);
     static EMBEDDED: Mutex<Option<HashMap<i64, isize>>> = Mutex::new(None);
 
-    /// Never captured: the app's own pieces and consoles.
+    /// Never captured: the app's own pieces, consoles, and Windows' own tools
+    /// (an agent checking memory may start Task Manager; it runs elevated, so
+    /// it can't be moved in anyway and left a black panel).
     const SKIP: &[&str] = &[
         "msedgewebview2.exe",
         "conhost.exe",
         "openconsole.exe",
         "windowsterminal.exe",
         "buzz-desktop.exe",
+        "taskmgr.exe",
+        "explorer.exe",
+        "mmc.exe",
+        "regedit.exe",
+        "control.exe",
+        "systemsettings.exe",
+        "applicationframehost.exe",
+        "resmon.exe",
+        "perfmon.exe",
+        "consent.exe",
+        "rundll32.exe",
+        "dllhost.exe",
+        "werfault.exe",
     ];
+
+    /// When a process started (100 ns ticks), or None if it can't be read.
+    fn started(pid: u32) -> Option<u64> {
+        use windows_sys::Win32::Foundation::FILETIME;
+        use windows_sys::Win32::System::Threading::{GetProcessTimes, OpenProcess, PROCESS_QUERY_LIMITED_INFORMATION};
+        unsafe {
+            let h = OpenProcess(PROCESS_QUERY_LIMITED_INFORMATION, 0, pid);
+            if h.is_null() {
+                return None;
+            }
+            let (mut c, mut e, mut k, mut u): (FILETIME, FILETIME, FILETIME, FILETIME) = std::mem::zeroed();
+            let ok = GetProcessTimes(h, &mut c, &mut e, &mut k, &mut u) != 0;
+            CloseHandle(h);
+            ok.then(|| ((c.dwHighDateTime as u64) << 32) | c.dwLowDateTime as u64)
+        }
+    }
+
+    /// `descends_from`, but checked against process start times: Windows
+    /// reuses ids, so a recorded parent id can now belong to a newer process
+    /// (one of ours) that isn't the real parent. A parent starts before its
+    /// child; any link that doesn't is broken.
+    fn truly_descends_from(pid: u32, root: u32, procs: &HashMap<u32, (u32, String)>) -> bool {
+        if !descends_from(pid, root, procs) {
+            return false;
+        }
+        let mut cur = pid;
+        let Some(mut cur_start) = started(cur) else { return false };
+        for _ in 0..64 {
+            let Some((parent, _)) = procs.get(&cur) else { return false };
+            let Some(parent_start) = started(*parent) else { return false };
+            if parent_start > cur_start {
+                return false;
+            }
+            if *parent == root {
+                return true;
+            }
+            cur = *parent;
+            cur_start = parent_start;
+        }
+        false
+    }
 
     fn processes() -> HashMap<u32, (u32, String)> {
         let mut out = HashMap::new();
@@ -150,7 +206,7 @@ mod imp {
                         continue;
                     }
                     let Some((_, name)) = procs.get(&pid) else { continue };
-                    if SKIP.contains(&name.as_str()) || !descends_from(pid, me, &procs) {
+                    if SKIP.contains(&name.as_str()) || !truly_descends_from(pid, me, &procs) {
                         continue;
                     }
                     let title = title_of(hwnd);
@@ -186,10 +242,17 @@ mod imp {
         unsafe {
             if !embedded.contains_key(&hwnd) {
                 let style = GetWindowLongPtrW(target, GWL_STYLE);
-                embedded.insert(hwnd, style);
                 let child = (style as u32 & !(WS_CAPTION | WS_THICKFRAME | WS_POPUP)) | WS_CHILD;
                 SetWindowLongPtrW(target, GWL_STYLE, child as isize);
-                SetParent(target, parent);
+                // Windows refuses for a program running with more rights than
+                // the app (it would draw a black panel): put the style back
+                // and leave the window where it is.
+                windows_sys::Win32::Foundation::SetLastError(0);
+                if SetParent(target, parent).is_null() && windows_sys::Win32::Foundation::GetLastError() != 0 {
+                    SetWindowLongPtrW(target, GWL_STYLE, style);
+                    return Err("can't take this window in".into());
+                }
+                embedded.insert(hwnd, style);
             }
             SetWindowPos(
                 target,
