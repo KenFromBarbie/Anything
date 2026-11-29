@@ -818,9 +818,7 @@ function ArtifactManage({
     onSuccess: () => {
       refresh();
       onDeleted();
-      toast(`Removed ${item.title}.`, {
-        description: "Its files are in the Recycle Bin.",
-      });
+      toast(`Deleted ${item.title}.`);
     },
     onError: (error) => toast.error(String(error)),
   });
@@ -875,19 +873,22 @@ function ArtifactManage({
         <AlertDialogContent>
           <AlertDialogHeader>
             <AlertDialogTitle>
-              Remove {versions.length > 1 ? "this version of " : ""}
+              Delete {versions.length > 1 ? "this version of " : ""}
               {item.title}?
             </AlertDialogTitle>
             <AlertDialogDescription>
-              {versions.length > 1 ? "The other versions stay. " : ""}It leaves
-              Artifacts and its files go to the Recycle Bin, where you can get
-              them back. Links to it in chat stop opening it.
+              {versions.length > 1 ? "The other versions stay. " : ""}It and
+              its files are deleted for good; this can't be undone. Links to it
+              in chat stop opening it.
             </AlertDialogDescription>
           </AlertDialogHeader>
           <AlertDialogFooter>
             <AlertDialogCancel>Cancel</AlertDialogCancel>
-            <AlertDialogAction onClick={() => remove.mutate()}>
-              Remove
+            <AlertDialogAction
+              className="bg-destructive text-destructive-foreground hover:bg-destructive/90"
+              onClick={() => remove.mutate()}
+            >
+              Delete
             </AlertDialogAction>
           </AlertDialogFooter>
         </AlertDialogContent>

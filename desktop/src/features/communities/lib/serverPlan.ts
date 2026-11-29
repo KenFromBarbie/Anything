@@ -219,7 +219,7 @@ export function nameFromWork(purpose: string): string {
     .filter((w) => !NAME_STOPWORDS.has(w.toLowerCase()))
     .slice(0, 3)
     .map((w) => (w === w.toUpperCase() ? w : w.charAt(0).toUpperCase() + w.slice(1)));
-  return words.join(" ").slice(0, 40) || "New server";
+  return words.join(" ").slice(0, 40) || "New company";
 }
 
 /** The server's name: the owner's, else Claude's proposal, else one from the work. */
@@ -293,7 +293,7 @@ function materialList(plan: ServerPlan): string {
  *  them, the channels, the material, and his first steps. */
 export function startingPrompt(plan: ServerPlan): string {
   const lines = [
-    `You are running "${plan.name}", a new server, from today.`,
+    `You are running "${plan.name}", a new company, from today.`,
     "",
     "THE WORK",
     plan.purpose.trim() || "(not described yet: ask me what it is first)",

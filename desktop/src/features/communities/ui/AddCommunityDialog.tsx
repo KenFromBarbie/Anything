@@ -77,12 +77,12 @@ export function AddCommunityDialog({
   );
 
   const title =
-    mode === "create" ? "Create a server" : "Join an existing community";
+    mode === "create" ? "Create a company" : "Join an existing company";
 
   const description =
     mode === "create"
       ? "It runs on this computer, with its own channels and its own Office."
-      : "Use the community URL or invite link you received.";
+      : "Use the company's URL or the invite link you received.";
 
   return (
     <Dialog

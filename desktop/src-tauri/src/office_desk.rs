@@ -786,7 +786,9 @@ pub async fn office_artifact_rename(app: AppHandle, id: String, title: String) -
     Ok(())
 }
 
-/// Remove an artifact: out of the gallery, its files to the Recycle Bin.
+/// Delete an artifact: out of the gallery, and its files deleted for good
+/// (the owner's call: a removed artifact shouldn't fill the Recycle Bin; the
+/// dialog says it can't be undone).
 #[tauri::command]
 pub async fn office_artifact_delete(app: AppHandle, id: String) -> Result<(), String> {
     let dir = artifacts_dir(&app).ok_or("the Office is not set up")?;
@@ -798,7 +800,7 @@ pub async fn office_artifact_delete(app: AppHandle, id: String) -> Result<(), St
     }
     write_list(&dir.join("index.json"), &list)?;
     if let Some(folder) = inside(&dir, &id).filter(|p| p.is_dir()) {
-        trash::delete(&folder).map_err(|e| format!("couldn't move its files to the Recycle Bin: {e}"))?;
+        std::fs::remove_dir_all(&folder).map_err(|e| format!("couldn't delete its files: {e}"))?;
     }
     let _ = app.emit(ARTIFACT_EVENT, json!({ "id": id }));
     Ok(())

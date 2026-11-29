@@ -328,6 +328,7 @@ export function OfficeFloor() {
     const runtimes = new Map<string, Runtime>();
     // For inspecting the live floor from the app's dev tools.
     (window as unknown as { __officeRuntimes?: unknown }).__officeRuntimes = runtimes;
+    (window as unknown as { __officeApp?: unknown }).__officeApp = app;
     const seatClaims = new Set<number>();
     // In-flight message envelopes (sender desk → recipient desk). Capped so a
     // broadcast doesn't bury the floor in paper.

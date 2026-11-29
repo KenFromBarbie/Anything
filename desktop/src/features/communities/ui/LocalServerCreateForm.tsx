@@ -121,7 +121,7 @@ export function LocalServerCreateForm({
         draftPlan(serverName(name, purpose), purpose.trim(), files, pending),
       );
       setPlanNote(
-        `Claude couldn't draft this one (${e instanceof Error ? e.message : String(e)}), so this is a general starting point. Edit it to fit.`,
+        `The agent couldn't draft this one (${e instanceof Error ? e.message : String(e)}), so this is a general starting point. Edit it to fit.`,
       );
     } finally {
       setPlanning(false);
@@ -146,7 +146,7 @@ export function LocalServerCreateForm({
   const create = async () => {
     if (!plan || busy) return;
     if (!plan.name.trim()) {
-      setError("Give the server a name.");
+      setError("Give the company a name.");
       return;
     }
     setBusy(true);
@@ -191,11 +191,11 @@ export function LocalServerCreateForm({
     return (
       <div className="grid gap-3" data-testid="local-server-unavailable">
         <p className="text-sm font-medium text-foreground">
-          This computer can't host a server yet.
+          This computer can't host a company yet.
         </p>
         <p className="text-sm text-muted-foreground">
           Hosting needs the server software that comes with the developer setup,
-          which isn't installed here. You can join a server that's already
+          which isn't installed here. You can join a company that's already
           running, on another computer or online, with its address or an invite
           link.
         </p>
@@ -204,7 +204,7 @@ export function LocalServerCreateForm({
             Back
           </Button>
           {onJoinInstead ? (
-            <Button onClick={onJoinInstead}>Join a server</Button>
+            <Button onClick={onJoinInstead}>Join a company</Button>
           ) : null}
         </div>
       </div>
@@ -312,7 +312,7 @@ export function LocalServerCreateForm({
             </div>
           ) : null}
           <p className="text-xs text-muted-foreground">
-            Claude reads these to plan the setup, and the agents get them too.
+            An agent reads these to plan the setup, and the team gets them too.
           </p>
         </div>
         {error ? <p className="text-sm text-destructive">{error}</p> : null}
@@ -488,7 +488,7 @@ export function LocalServerCreateForm({
         </Button>
         <Button disabled={busy} onClick={() => void create()} type="button">
           {busy ? <Loader2 className="animate-spin" /> : null}
-          {busy ? "Starting it…" : "Create server"}
+          {busy ? "Starting it…" : "Create company"}
         </Button>
       </div>
     </div>
