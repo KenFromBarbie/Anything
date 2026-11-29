@@ -38,6 +38,9 @@ export function withHiveRuntimeFallback(path: string, hiveRoot?: string): string
  *  Big enough for a stack trace or a panic banner, small enough that N idle
  *  agents cost kilobytes, not megabytes. */
 const TAIL_MAX = 8192;
+/** The narrowest grid an agent's terminal is given (see resize()). */
+const MIN_PTY_COLS = 60;
+const MIN_PTY_ROWS = 10;
 
 /** What the exit handler is told about a process that just died. Passed by
  *  value because the session is deleted from the map before the handler runs. */
@@ -750,7 +753,10 @@ export class PtyManager {
     const s = this.sessions.get(id);
     if (!s) return { ok: false, error: `no pty: ${id}` };
     try {
-      s.proc.resize(cols, rows);
+      // An agent writes for the width it was given: fitted into a squeezed
+      // panel (14 columns once), its whole session wrapped one word per line.
+      // The view can clip a wider grid; the agent's output can't be unwrapped.
+      s.proc.resize(Math.max(MIN_PTY_COLS, Math.floor(cols)), Math.max(MIN_PTY_ROWS, Math.floor(rows)));
       return { ok: true };
     } catch (e) {
       return { ok: false, error: e instanceof Error ? e.message : String(e) };
