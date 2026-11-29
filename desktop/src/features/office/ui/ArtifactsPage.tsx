@@ -110,6 +110,14 @@ const ModelViewer = React.lazy(async () => ({
 const ModelThumb = React.lazy(async () => ({
   default: (await import("./ModelViewer")).ModelThumb,
 }));
+// A program taken apart with Ghidra (reverse.py's .binary.json).
+const BinaryViewer = React.lazy(async () => ({
+  default: (await import("./BinaryViewer")).BinaryViewer,
+}));
+const BinaryThumb = React.lazy(async () => ({
+  default: (await import("./BinaryViewer")).BinaryThumb,
+}));
+const isBinaryFile = (path?: string | null) => /\.binary\.json$/i.test(path ?? "");
 
 const BrowserPage = React.lazy(async () => ({
   default: (await import("./BrowserPage")).BrowserPage,
@@ -453,6 +461,13 @@ function ArtifactThumb({ item }: { item: Artifact }) {
       />
     );
   }
+  if (isBinaryFile(item.path) && src) {
+    return (
+      <React.Suspense fallback={null}>
+        <BinaryThumb src={src} />
+      </React.Suspense>
+    );
+  }
   if (editorKindOf(item.path)) {
     // A Document / Slides / Sheet made in the app's editors, drawn small.
     return <EditorFileView item={item} thumb />;
@@ -657,6 +672,12 @@ export function ArtifactViewer({
   } else if (item.kind === "audio" && src) {
     // biome-ignore lint/a11y/useMediaCaption: agent-made audio, no captions
     body = <audio className="m-6 w-[calc(100%-3rem)]" controls src={src} />;
+  } else if (isBinaryFile(item.path) && src) {
+    body = (
+      <React.Suspense fallback={null}>
+        <BinaryViewer src={src} />
+      </React.Suspense>
+    );
   } else if (editorKindOf(item.path)) {
     body = <EditorFileView item={item} />;
   } else if (item.kind === "text" && src) {

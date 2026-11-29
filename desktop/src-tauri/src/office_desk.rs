@@ -698,7 +698,7 @@ pub async fn office_media_import(app: AppHandle, path: String) -> Result<Value, 
 /// script.
 #[tauri::command]
 pub async fn office_install_tool(app: AppHandle, name: String, text: String) -> Result<(), String> {
-    const TOOLS: &[&str] = &["model_eval.py", "modeleval.py"];
+    const TOOLS: &[&str] = &["model_eval.py", "modeleval.py", "reverse.py", "ExportBinary.java"];
     if !TOOLS.contains(&name.as_str()) {
         return Err(format!("{name} isn't one of the Office's tools"));
     }

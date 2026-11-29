@@ -2,6 +2,8 @@ import { invoke } from "@tauri-apps/api/core";
 
 import modelEvalPy from "@/features/office/tools/model_eval.py?raw";
 import modelevalPy from "@/features/office/tools/modeleval.py?raw";
+import exportBinaryJava from "@/features/office/tools/ExportBinary.java?raw";
+import reversePy from "@/features/office/tools/reverse.py?raw";
 
 import {
   APP,
@@ -51,6 +53,16 @@ export function editorGuide(): string {
     "",
     "A native build (an .exe with its own window) can be shown too: a window your program opens appears inside the app, in a panel the owner can watch, move, maximise and close. Open one only when there is something for the owner to see (windowed, frame rate capped at 60), say so in chat, and close it when you are done; tests stay hidden.",
     "",
+    "## Reverse engineering a program: use reverse.py (Ghidra)",
+    "",
+    "To find out what a compiled program does (an .exe, .dll, .so, firmware, a game binary), analyse it with Ghidra through the shared tool next to this file. Never start Ghidra's window.",
+    "",
+    "- `python <tools>/reverse.py analyze <program> --out <name>.binary.json`: imports it into a throw-away project, runs Ghidra's full analysis headless and writes a `.binary.json`: program facts, sections, imports, exports, strings, and every function with callers, callees and disassembly; the 200 most useful functions (named first, then the largest) also carry Ghidra's decompiled C (`--decompile N` to change that).",
+    "- `--only name1,0x1400011c0`: decompile exactly the functions you name (names or addresses), for a focused second pass.",
+    "- `python <tools>/reverse.py check`: where Ghidra and its Java are.",
+    "",
+    "Read the JSON yourself to answer the question (it is the evidence), then show the file with buzz-show: the app opens a `.binary.json` in its Binary viewer (functions, decompiled C, disassembly, calls, imports, strings). Analyses run one at a time with a 2 GB cap and take a minute for a small program, longer for big ones. Only analyse programs the owner gave you or that you built: reverse engineering other people's software can break its licence, so ask first when it isn't clearly theirs.",
+    "",
     "## Checking a 3D model: use the shared evaluator (modeleval)",
     "",
     "Never load a whole .model.json assembly in your own script: each copy costs about 2 GB, and several builders doing it at once run the machine out of memory. Use the Office's shared evaluation service next to this file (it keeps the evaluated model in one process and reloads only what changed):",
@@ -76,4 +88,7 @@ export async function writeEditorGuide(): Promise<void> {
   // The shared 3D evaluation service (see the guide's last section).
   await invoke("office_install_tool", { name: "model_eval.py", text: modelEvalPy });
   await invoke("office_install_tool", { name: "modeleval.py", text: modelevalPy });
+  // Reverse engineering with Ghidra (the guide's section on reverse.py).
+  await invoke("office_install_tool", { name: "reverse.py", text: reversePy });
+  await invoke("office_install_tool", { name: "ExportBinary.java", text: exportBinaryJava });
 }
