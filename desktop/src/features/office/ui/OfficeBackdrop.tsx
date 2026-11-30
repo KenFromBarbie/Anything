@@ -43,7 +43,10 @@ export function OfficeBackdrop({ community }: { community?: string }) {
   // The agents' floor headshots, for their avatars across the app.
   useAgentPortraitSync();
   const { enabled: chosen, strength } = useOfficeBackdrop();
-  const suppressed = useOfficeBackdropSuppressed();
+  // The Dashboard is the one page without the floor behind it (the owner's
+  // call): hidden there, not unloaded, so leaving it is instant.
+  const onDashboard = useOnDashboard();
+  const suppressed = useOfficeBackdropSuppressed() || onDashboard;
   // Mounted once for the whole app (not per server): switching servers keeps
   // this floor, and the new server's agents walk in while the others walk out.
   // In a call room it is only hidden, so it doesn't load again afterwards.
@@ -96,7 +99,7 @@ export function OfficeBackdrop({ community }: { community?: string }) {
   // While it's on, the page panel lets it show through.
   React.useEffect(() => {
     const root = document.documentElement;
-    if (!enabled) {
+    if (!enabled || onDashboard) {
       root.removeAttribute("data-office-backdrop");
       return;
     }
@@ -106,7 +109,7 @@ export function OfficeBackdrop({ community }: { community?: string }) {
       String(1 - strength / 100),
     );
     return () => root.removeAttribute("data-office-backdrop");
-  }, [enabled, strength]);
+  }, [enabled, strength, onDashboard]);
 
   // The mirror says when it's listening; then it gets the theme and the state.
   React.useEffect(() => {
@@ -254,6 +257,21 @@ export function OfficeBackdrop({ community }: { community?: string }) {
       />
     </>
   );
+}
+
+const onDashboardNow = () =>
+  typeof window !== "undefined" && /^#\/dashboard(?:[/?]|$)/.test(window.location.hash);
+const subscribeHash = (cb: () => void) => {
+  window.addEventListener("hashchange", cb);
+  window.addEventListener("popstate", cb);
+  return () => {
+    window.removeEventListener("hashchange", cb);
+    window.removeEventListener("popstate", cb);
+  };
+};
+/** Whether the Dashboard page is open (the app routes by hash). */
+function useOnDashboard(): boolean {
+  return React.useSyncExternalStore(subscribeHash, onDashboardNow, () => false);
 }
 
 function mirrorHash(conn: Connection): string {
