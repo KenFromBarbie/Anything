@@ -21,9 +21,12 @@ import {
   Link2,
   Plus,
   Settings2,
+  Snowflake,
+  Sun,
   Ticket,
   Trash2,
 } from "lucide-react";
+import { setCompanyFrozen, useIsFrozen } from "@/features/office/lib/frozenOffices";
 import { LayoutDashboard } from "lucide-react";
 import { useNavigate, useRouterState } from "@tanstack/react-router";
 import * as React from "react";
@@ -130,12 +133,15 @@ function CommunityButton({
   const { mentionCount, showBadge, showDot, badgeLabel } =
     communityRailIndicators(unread);
   const inRow = React.useContext(RailRowContext);
+  const frozen = useIsFrozen(community.relayUrl);
 
-  const tooltipLabel = showBadge
-    ? `${community.name} — ${mentionCount} mention${mentionCount === 1 ? "" : "s"}`
-    : showDot
-      ? `${community.name} — unread`
-      : community.name;
+  const tooltipLabel = `${
+    showBadge
+      ? `${community.name} — ${mentionCount} mention${mentionCount === 1 ? "" : "s"}`
+      : showDot
+        ? `${community.name} — unread`
+        : community.name
+  }${frozen ? " (frozen)" : ""}`;
 
   return (
     <ContextMenu modal={false}>
@@ -170,6 +176,7 @@ function CommunityButton({
                 className={cn(
                   "flex h-9 w-9 items-center justify-center overflow-hidden rounded-xl bg-sidebar-accent/60 text-xs font-semibold text-sidebar-foreground/80 outline-2 outline-offset-2 outline-primary/0 transition-[outline-color]",
                   !isActive && "hover:outline-primary/50",
+                  frozen && "opacity-50 grayscale",
                 )}
               >
                 {iconUrl ? (
@@ -184,6 +191,14 @@ function CommunityButton({
                   getInitials(community.name) || "🏢"
                 )}
               </span>
+              {frozen ? (
+                <span
+                  className="absolute -left-0.5 -top-0.5 flex h-4 w-4 items-center justify-center rounded-full bg-sky-500 text-white ring-2 ring-sidebar"
+                  data-testid={`community-rail-frozen-${community.id}`}
+                >
+                  <Snowflake className="h-2.5 w-2.5" />
+                </span>
+              ) : null}
               {showBadge ? (
                 <span
                   className="absolute -bottom-0.5 -right-0.5 flex h-4 min-w-4 items-center justify-center rounded-full bg-primary px-1 text-2xs font-semibold text-primary-foreground ring-2 ring-sidebar"
@@ -210,6 +225,21 @@ function CommunityButton({
         {menu}
       </ContextMenuContent>
     </ContextMenu>
+  );
+}
+
+/** Freeze a company (stop its Office and agents, keep them stopped) or
+ *  bring it back. */
+function FreezeMenuItem({ community }: { community: Community }) {
+  const frozen = useIsFrozen(community.relayUrl);
+  return (
+    <ContextMenuItem
+      data-testid={`community-rail-freeze-${community.id}`}
+      onClick={() => void setCompanyFrozen(community, !frozen)}
+    >
+      {frozen ? <Sun className="h-4 w-4" /> : <Snowflake className="h-4 w-4" />}
+      {frozen ? "Unfreeze company" : "Freeze company"}
+    </ContextMenuItem>
   );
 }
 
@@ -310,6 +340,8 @@ function SortableCommunityButton({
               <Settings2 className="h-4 w-4" />
               Community settings
             </ContextMenuItem>
+            <ContextMenuSeparator />
+            <FreezeMenuItem community={community} />
             {onDelete ? (
               <>
                 <ContextMenuSeparator />

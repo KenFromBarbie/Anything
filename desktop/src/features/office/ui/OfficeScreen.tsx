@@ -21,6 +21,11 @@ import {
   setMirrorSource,
 } from "@/features/office/lib/officeMirror";
 import { writeEditorGuide } from "@/features/office/lib/editorGuide";
+import {
+  FROZEN_CHANGED,
+  isFrozenError,
+  unfreezeCurrentCompany,
+} from "@/features/office/lib/frozenOffices";
 import { runOfficeHostCall } from "@/features/office/lib/officeHostCalls";
 import {
   connectOffice,
@@ -128,6 +133,15 @@ export function OfficeScreen() {
       (error) => setState({ status: "error", message: String(error) }),
     );
   }, [queryClient]);
+
+  // Unfrozen (here, from the server bar or the Dashboard): start it again.
+  React.useEffect(() => {
+    const onChange = (event: Event) => {
+      if ((event as CustomEvent<{ frozen?: boolean }>).detail?.frozen === false) start();
+    };
+    window.addEventListener(FROZEN_CHANGED, onChange);
+    return () => window.removeEventListener(FROZEN_CHANGED, onChange);
+  }, [start]);
 
   React.useEffect(start, [start]);
 
@@ -294,6 +308,24 @@ export function OfficeScreen() {
       />
     );
   }
+  if (state.status === "error" && isFrozenError(state.message)) {
+    return (
+      <OfficeMessage
+        title="This company is frozen"
+        detail="Its Office and agents are stopped, so they use no memory. Its chat still works: the team catches up on your messages when you unfreeze it."
+      >
+        <button
+          className="mt-4 rounded-md border px-3 py-1.5 text-sm hover:bg-accent"
+          data-testid="office-unfreeze"
+          onClick={() => void unfreezeCurrentCompany().then((ok) => ok && start())}
+          type="button"
+        >
+          Unfreeze and start the Office
+        </button>
+      </OfficeMessage>
+    );
+  }
+
   if (state.status === "error") {
     return (
       <OfficeMessage title="The office didn't start" detail={state.message}>

@@ -708,6 +708,8 @@ pub fn run() {
             office::get_call_models,
             office::set_call_model,
             office::office_stop,
+            office::office_frozen,
+            office::office_set_frozen,
             terminal_runtime::terminal_attach,
             terminal_runtime::terminal_detach,
             terminal_runtime::terminal_close,

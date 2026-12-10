@@ -23,6 +23,7 @@ import { setMirrorTarget } from "@/features/office/lib/officeMirror";
 import { useAgentPortraitSync } from "@/features/office/lib/agentPortraits";
 import { PausedAgentsBanner } from "@/features/office/ui/PausedAgentsBanner";
 import { startOffice } from "@/features/office/ui/OfficeHost";
+import { FROZEN_CHANGED } from "@/features/office/lib/frozenOffices";
 import { hostTheme } from "@/features/office/ui/OfficeScreen";
 
 const OFFICE_APP_URL = "/office-app/index.html";
@@ -56,6 +57,15 @@ export function OfficeBackdrop({ community }: { community?: string }) {
   const firstHash = React.useRef<string | null>(null);
   useOfficeThemeSync(frameRef);
   const stageEl = useOfficeStage();
+  // A frozen company's Office won't start; unfreezing it tries again.
+  const [unfrozen, setUnfrozen] = React.useState(0);
+  React.useEffect(() => {
+    const onChange = (event: Event) => {
+      if ((event as CustomEvent<{ frozen?: boolean }>).detail?.frozen === false) setUnfrozen((n) => n + 1);
+    };
+    window.addEventListener(FROZEN_CHANGED, onChange);
+    return () => window.removeEventListener(FROZEN_CHANGED, onChange);
+  }, []);
 
   // The mirror needs the main Office running (it copies its state). It reads
   // the board and the mail from an Office too, so on a server switch it moves
@@ -94,7 +104,7 @@ export function OfficeBackdrop({ community }: { community?: string }) {
     return () => {
       cancelled = true;
     };
-  }, [enabled, community]);
+  }, [enabled, community, unfrozen]);
 
   // While it's on, the page panel lets it show through.
   React.useEffect(() => {

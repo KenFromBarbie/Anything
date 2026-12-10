@@ -9,9 +9,12 @@ import {
   MemoryStick,
   MessageSquare,
   Send,
+  Snowflake,
   Sparkles,
+  Sun,
 } from "lucide-react";
 import { toast } from "sonner";
+import { setCompanyFrozen, useIsFrozen } from "@/features/office/lib/frozenOffices";
 
 import {
   type CompanyFeed,
@@ -302,8 +305,15 @@ function CompanyCard({
   const ceo = feed?.ceo ?? null;
   const waiting = (feed?.conversations ?? []).reduce((n, c) => n + (c.kind === "dm" ? c.waiting : 0), 0);
   const [editing, setEditing] = React.useState(false);
+  const frozen = useIsFrozen(company.relayUrl);
   return (
-    <div className="flex flex-col gap-3 rounded-xl border border-border bg-background/80 p-4" data-testid="dashboard-company">
+    <div
+      className={cn(
+        "flex flex-col gap-3 rounded-xl border border-border bg-background/80 p-4",
+        frozen && "border-sky-500/40 bg-sky-500/5",
+      )}
+      data-testid="dashboard-company"
+    >
       <div className="flex items-center gap-2">
         <span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-xl bg-primary/10 text-sm font-semibold">
           {company.name.slice(0, 2).toUpperCase()}
@@ -331,6 +341,15 @@ function CompanyCard({
             )}
           </div>
         </div>
+        {frozen ? (
+          <span
+            className="flex items-center gap-1 rounded-full bg-sky-500/15 px-2 py-0.5 text-xs font-medium text-sky-600 dark:text-sky-300"
+            title="Its Office and agents are stopped until you unfreeze it"
+          >
+            <Snowflake className="h-3 w-3" />
+            Frozen
+          </span>
+        ) : null}
         {waiting > 0 ? (
           <span className="rounded-full bg-primary px-2 py-0.5 text-xs font-medium text-primary-foreground">{waiting}</span>
         ) : null}
@@ -355,6 +374,17 @@ function CompanyCard({
             Open DM
           </Button>
         ) : null}
+        <Button
+          aria-label={frozen ? `Unfreeze ${company.name}` : `Freeze ${company.name}`}
+          data-testid="dashboard-freeze"
+          onClick={() => void setCompanyFrozen(company, !frozen)}
+          size="sm"
+          title={frozen ? "Unfreeze: its Office starts again when you open it" : "Freeze: stop its Office and agents until you unfreeze it"}
+          variant="ghost"
+        >
+          {frozen ? <Sun className="h-3.5 w-3.5" /> : <Snowflake className="h-3.5 w-3.5" />}
+          {frozen ? "Unfreeze" : "Freeze"}
+        </Button>
       </div>
     </div>
   );

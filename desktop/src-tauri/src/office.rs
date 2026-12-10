@@ -28,7 +28,7 @@ use std::time::{Duration, Instant};
 
 use base64::Engine as _;
 use serde::Serialize;
-use tauri::{AppHandle, Manager, State};
+use tauri::{AppHandle, Emitter, Manager, State};
 
 const READY_PREFIX: &str = "MD_SIDECAR_READY ";
 const ROSTER_PREFIX: &str = "MD_OFFICE_ROSTER ";
@@ -642,6 +642,12 @@ pub async fn office_connect(
 ) -> Result<OfficeConnection, String> {
     let _starting = state.start_lock.lock().await;
     let (scope, user_data) = office_scope(&app)?;
+    // A frozen company's Office stays stopped until the owner unfreezes it.
+    if frozen_set(&app).contains(&scope.community) {
+        return Err(format!(
+            "{FROZEN_ERROR} this company is frozen. Unfreeze it to start its Office and bring its team back."
+        ));
+    }
     {
         let mut guard = state.running.lock().map_err(|_| "office state poisoned")?;
         // Forget Offices that exited; this community's, if running, is ready.
@@ -708,15 +714,77 @@ pub async fn office_stop(app: AppHandle) -> Result<(), String> {
         .map_err(|e| format!("office stop task failed: {e}"))
 }
 
+// ─── Frozen companies ────────────────────────────────────────────────────────
+//
+// The owner can freeze one company: its Office stops (every agent with it,
+// their memory freed) and stays stopped, even when the company is opened,
+// until it is unfrozen. Its chat keeps working: the relay keeps the owner's
+// messages and the Office's bridge catches up on them when it comes back.
+
+const FROZEN_FILE: &str = "frozen-offices.json";
+/// Starts with this, so the page can tell "frozen" from a real failure.
+pub(crate) const FROZEN_ERROR: &str = "frozen:";
+pub(crate) const FROZEN_EVENT: &str = "office-frozen";
+
+fn frozen_path(app: &AppHandle) -> Option<PathBuf> {
+    app.path().app_data_dir().ok().map(|base| base.join(FROZEN_FILE))
+}
+
+pub(crate) fn frozen_set(app: &AppHandle) -> std::collections::BTreeSet<String> {
+    frozen_path(app)
+        .and_then(|path| std::fs::read(path).ok())
+        .and_then(|bytes| serde_json::from_slice(&bytes).ok())
+        .unwrap_or_default()
+}
+
+/// The companies (relay addresses) that are frozen.
+#[tauri::command]
+pub async fn office_frozen(app: AppHandle) -> Result<Vec<String>, String> {
+    Ok(frozen_set(&app).into_iter().collect())
+}
+
+/// Freeze (stop its Office, keep it stopped) or unfreeze a company, by its
+/// relay address.
+#[tauri::command]
+pub async fn office_set_frozen(app: AppHandle, community: String, frozen: bool) -> Result<(), String> {
+    // Empty: the company that is open now (the Office page's Unfreeze).
+    let key = match normalize_community(&community) {
+        k if k.is_empty() => current_community(&app),
+        k => k,
+    };
+    let mut set = frozen_set(&app);
+    let changed = if frozen { set.insert(key.clone()) } else { set.remove(&key) };
+    if changed {
+        let path = frozen_path(&app).ok_or("no app data dir")?;
+        let json = serde_json::to_vec_pretty(&set).map_err(|e| e.to_string())?;
+        let staging = path.with_extension("json.tmp");
+        std::fs::write(&staging, json).map_err(|e| format!("save frozen companies: {e}"))?;
+        std::fs::rename(&staging, &path).map_err(|e| format!("save frozen companies: {e}"))?;
+    }
+    if frozen {
+        let handle = app.clone();
+        let stop_key = key.clone();
+        tauri::async_runtime::spawn_blocking(move || shutdown_community(&handle, &stop_key))
+            .await
+            .map_err(|e| format!("office stop task failed: {e}"))?;
+    }
+    let _ = app.emit(FROZEN_EVENT, serde_json::json!({ "community": key, "frozen": frozen }));
+    Ok(())
+}
+
 /// Stop the active community's Office (stopping its Michael); the others
 /// keep running.
 pub(crate) fn shutdown_current(app: &AppHandle) {
-    let community = current_community(app);
+    shutdown_community(app, &current_community(app));
+}
+
+/// Stop one community's Office, whichever is active.
+pub(crate) fn shutdown_community(app: &AppHandle, community: &str) {
     let Some(state) = app.try_state::<OfficeState>() else {
         return;
     };
     let taken = state.running.lock().ok().and_then(|mut guard| {
-        let at = guard.iter().position(|r| r.scope.community == community)?;
+        let at = guard.iter().position(|r| r.scope.community == *community)?;
         Some(guard.remove(at))
     });
     if let Some(running) = taken {
