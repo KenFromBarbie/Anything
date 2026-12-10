@@ -63,6 +63,13 @@ mod imp {
         "rundll32.exe",
         "dllhost.exe",
         "werfault.exe",
+        // Windows' own viewers, which the app opens for the owner.
+        "photos.exe",
+        "3dviewer.exe",
+        "microsoft.photos.exe",
+        "paint.exe",
+        "mspaint.exe",
+        "notepad.exe",
     ];
 
     /// When a process started (100 ns ticks), or None if it can't be read.
@@ -85,6 +92,13 @@ mod imp {
     /// reuses ids, so a recorded parent id can now belong to a newer process
     /// (one of ours) that isn't the real parent. A parent starts before its
     /// child; any link that doesn't is broken.
+    ///
+    /// The chain must also pass through the Office (it runs as electron.exe or
+    /// node.exe and starts every agent): a program the app itself opens for
+    /// the owner (an artifact's "Open" handing a model to Windows Photos) is a
+    /// direct child of the app, not an agent's, and stays on the desktop. That
+    /// one was taken in as "opened by an agent", drew black, and covered the
+    /// page.
     fn truly_descends_from(pid: u32, root: u32, procs: &HashMap<u32, (u32, String)>) -> bool {
         if !descends_from(pid, root, procs) {
             return false;
@@ -98,7 +112,10 @@ mod imp {
                 return false;
             }
             if *parent == root {
-                return true;
+                // `cur` is the app's direct child: only the Office's runtime
+                // leads to agents.
+                let name = procs.get(&cur).map(|(_, n)| n.as_str()).unwrap_or("");
+                return cur != pid && matches!(name, "electron.exe" | "node.exe");
             }
             cur = *parent;
             cur_start = parent_start;
