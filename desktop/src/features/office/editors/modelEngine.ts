@@ -678,27 +678,6 @@ export class ModelScene {
     return { x: ((v.x + 1) / 2) * r.width, y: ((1 - v.y) / 2) * r.height };
   }
 
-  /** A spot on the model on screen: `u` and `w` (0..1) across its width and
-   *  depth, on its top surface, within one part (`id`) or the whole model.
-   *  Agents working by script (no part of their own) each get their own spot,
-   *  moving to another as their work moves on, instead of all sitting on one. */
-  screenAt(u: number, w: number, id?: string | null): { x: number; y: number } | null {
-    const box = new THREE.Box3();
-    const n = id ? this.nodes.get(id) : null;
-    if (n?.visible) box.setFromObject(n);
-    else for (const node of this.nodes.values()) if (node.visible) box.expandByObject(node);
-    if (box.isEmpty()) return null;
-    const p = new THREE.Vector3(
-      box.min.x + (box.max.x - box.min.x) * u,
-      box.max.y,
-      box.min.z + (box.max.z - box.min.z) * w,
-    );
-    const v = p.project(this.camera);
-    if (v.z > 1 || v.z < -1) return null;
-    const r = this.host.getBoundingClientRect();
-    return { x: ((v.x + 1) / 2) * r.width, y: ((1 - v.y) / 2) * r.height };
-  }
-
   /** Frame the camera on an object or on everything. */
   focus(id?: string | null) {
     const box = new THREE.Box3();
