@@ -55,3 +55,14 @@ test('idle keeps the last activity; a long gap restarts the clock', () => {
   assert.equal(p.get('a').idleSince, null);
   assert.equal(p.get('a').since, T0 + 30 * min);
 });
+
+test('a render script on a model being shown keeps the stream "Modeling in 3D"', () => {
+  const p = new PresenceTracker();
+  p.tool('a', 'Bash', { command: 'python build_hull.py' }, T0);
+  p.produced('a', { path: '/w/v15/hull_upper_v15.glb', kind: 'model', mtime: T0 + 500 });
+  // A preview render of the hull mentions a .png: still 3D work while the
+  // model is what the stream shows.
+  p.tool('a', 'Bash', { command: 'python render_preview.py --out hull_upper.png' }, T0 + 1000);
+  assert.equal(p.get('a').latest.kind, 'model');
+  assert.equal(p.get('a').activity, 'Modeling in 3D');
+});

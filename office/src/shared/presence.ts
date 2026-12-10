@@ -92,6 +92,13 @@ function byExtension(path: string): Activity | null {
   return null;
 }
 
+/** While the stream shows a 3D model, the work is 3D work: a script that
+ *  renders a picture of the model (a .png preview) labelled a hull edit
+ *  "Making an image", and the label stuck. */
+function modelWorkStaysModel<P extends { activity: Activity; latest: { kind: string } | null }>(p: P): P {
+  return p.latest?.kind === 'model' && p.activity === 'Making an image' ? { ...p, activity: 'Modeling in 3D' } : p;
+}
+
 /** Refine "Writing code" from what the code is about. */
 function byContent(text: string): Activity | null {
   const t = text.toLowerCase();
@@ -291,6 +298,7 @@ export class PresenceTracker {
       // keeps the .glb on screen); the newer of equals wins.
       if (kind && (!p.latest || p.latest.fromRead || rank(kind) >= rank(p.latest.kind))) p.latest = { path: c.wrote, kind, mtime: now };
     }
+    p = modelWorkStaysModel(p);
     this.byAgent.set(agentId, p);
     return p;
   }
@@ -307,8 +315,9 @@ export class PresenceTracker {
       const act = file.kind === 'model' ? 'Modeling in 3D' : file.kind === 'image' ? 'Making an image' : file.kind === 'video' ? 'Editing a video' : file.kind === 'site' ? 'Building a site' : null;
       if (act) Object.assign(next, { activity: act, since: p.since });
     }
-    this.byAgent.set(agentId, next);
-    return next;
+    const shown = modelWorkStaysModel(next);
+    this.byAgent.set(agentId, shown);
+    return shown;
   }
 
   /** A file to show while it works, not one it made (the project's current
