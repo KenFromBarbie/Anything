@@ -417,9 +417,9 @@ function LiveWatch({ agents, onClose }: { agents: LiveAgent[]; onClose: () => vo
     if (k === "model") {
       // In the 3D editor itself (menus, scene tree, workspaces), reopened on
       // every new version the agent writes, so the changes show as they land.
-      stage = <LiveModelEditor mtime={file?.mtime ?? 0} path={p.latest.path} watchers={watchers} />;
+      stage = <LiveModelEditor mtime={file?.mtime ?? 0} onClose={onClose} path={p.latest.path} watchers={watchers} />;
     } else if (k === "editor" && /\.model\.json$/i.test(p.latest.path)) {
-      stage = <LiveModelEditor mtime={file?.mtime ?? 0} path={p.latest.path} watchers={watchers} />;
+      stage = <LiveModelEditor mtime={file?.mtime ?? 0} onClose={onClose} path={p.latest.path} watchers={watchers} />;
     } else if (k === "image") stage = <img alt="" className="h-full w-full object-contain" src={src} />;
     // biome-ignore lint/a11y/useMediaCaption: an agent's work in progress
     else if (k === "video") stage = <video autoPlay className="h-full w-full" controls key={src} loop muted src={src} />;
@@ -686,7 +686,7 @@ function TextStage({ src }: { src: string }) {
 
 /** The agent's model open in the app's 3D editor: a .model.json as itself, a
  *  .glb/.obj/.stl as an imported object. A new version reopens it. */
-function LiveModelEditor({ path, mtime, watchers }: { path: string; mtime: number; watchers?: { name: string; color: string; what: string }[] }) {
+function LiveModelEditor({ path, mtime, watchers, onClose }: { path: string; mtime: number; watchers?: { name: string; color: string; what: string }[]; onClose?: () => void }) {
   const [file, setFile] = React.useState<ModelFile | null>(null);
   const firstPath = React.useRef<string | null>(null);
   React.useEffect(() => {
@@ -731,7 +731,7 @@ function LiveModelEditor({ path, mtime, watchers }: { path: string; mtime: numbe
   return (
     <div className="h-full overflow-hidden [&>div]:!h-full [&>div]:!min-h-0 [&>div]:!rounded-none [&>div]:!border-0">
       <React.Suspense fallback={null}>
-        <ModelEditor file={first.current} follow={file} followBy={watchers?.[0]} key={path} title={title} watchers={watchers} />
+        <ModelEditor file={first.current} follow={file} followBy={watchers?.[0]} key={path} onClose={onClose} title={title} watchers={watchers} />
       </React.Suspense>
     </div>
   );

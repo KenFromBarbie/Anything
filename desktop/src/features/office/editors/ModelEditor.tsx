@@ -100,6 +100,7 @@ export function ModelEditor({
   follow,
   followBy,
   watchers,
+  onClose,
 }: {
   title: string;
   file: ModelFile;
@@ -115,6 +116,9 @@ export function ModelEditor({
   /** Who writes the followed versions (the agent streaming), for their
    *  pointer on the parts they change. */
   followBy?: { name: string; color: string };
+  /** Where Close goes when the editor isn't the app's own (the live stream
+   *  shows it inside its window: Close closes the stream). */
+  onClose?: () => void;
 }) {
   const [title, setTitle] = React.useState(initialTitle);
   const [series, setSeries] = React.useState(initialSeries);
@@ -632,7 +636,7 @@ export function ModelEditor({
         { label: "Export OBJ…", run: () => void doExport("obj") },
         { label: "Render Image (.png)…", run: () => void doExport("png") },
         "-",
-        { label: "Close", run: () => closeEditor() },
+        { label: "Close", run: () => (onClose ?? closeEditor)() },
       ],
     },
     {
@@ -723,7 +727,7 @@ export function ModelEditor({
       isNew={!saved}
       kind="model"
       menus={menus}
-      onClose={() => closeEditor()}
+      onClose={() => (onClose ?? closeEditor)()}
       onSave={() => void save()}
       onTitle={(t) => {
         setTitle(t);
