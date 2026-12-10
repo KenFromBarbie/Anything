@@ -374,6 +374,9 @@ function TextThumb({ src }: { src: string }) {
   return <pre className="h-full w-full overflow-hidden p-2 text-left font-mono text-[9px] leading-tight text-[#9ece6a]">{text}</pre>;
 }
 
+/** A file on screen not saved for this long is not being worked on now. */
+const STILL_MS = 10 * 60_000;
+
 /** Watching an agent: their work, live, in the tool it belongs to, with what
  *  they're doing beside it. */
 function LiveWatch({ agents, onClose }: { agents: LiveAgent[]; onClose: () => void }) {
@@ -466,6 +469,23 @@ function LiveWatch({ agents, onClose }: { agents: LiveAgent[]; onClose: () => vo
           </div>
           <div className="relative min-h-0 flex-1">
             {view === "changes" ? <ChangesFeed changes={p.changes ?? null} roots={p.dirs} /> : view === "terminal" ? <TerminalStage agentId={agent.id} /> : stage}
+            {view === "live" && p.latest && file && !file.error && ((p.latest as { fromRead?: boolean }).fromRead || now - file.mtime > STILL_MS) ? (
+              // What's on screen isn't being changed: say so, instead of
+              // letting an old file under "Live" pass for work in progress.
+              <div
+                className="pointer-events-none absolute left-1/2 top-3 z-30 max-w-[80%] -translate-x-1/2 rounded-lg bg-black/80 px-4 py-2 text-center text-xs text-white shadow-lg"
+                data-testid="live-still"
+              >
+                <div className="font-semibold">
+                  Nobody is changing {name} right now
+                </div>
+                <div className="mt-0.5 text-white/70">
+                  Last saved {sinceLabel(file.mtime, now) === "just now" ? "just now" : `${sinceLabel(file.mtime, now).replace("for ", "")} ago`}
+                  {(p.latest as { fromRead?: boolean }).fromRead ? ", shown as the project's current file" : ""}. {agent.name} is{" "}
+                  {(p.steps.at(-1)?.text ?? p.activity).toLowerCase().slice(0, 90)}. It updates here the moment someone saves it.
+                </div>
+              </div>
+            ) : null}
             {/* Who's at work and on what, like a cursor in a shared document. */}
             {/* Everyone in this stream (a model's parts and reviewers too), each
                 with what they are on now. */}
