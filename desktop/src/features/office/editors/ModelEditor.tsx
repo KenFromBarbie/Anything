@@ -1785,31 +1785,56 @@ function garmentPreview(s: Record<string, string | number>): SceneObject[] {
   return out;
 }
 
+/** A stable number from a string (FNV-1a), for an agent's spot on the model. */
+function hashString(s: string): number {
+  let h = 0x811c9dc5;
+  for (let i = 0; i < s.length; i++) {
+    h ^= s.charCodeAt(i);
+    h = Math.imul(h, 0x01000193) >>> 0;
+  }
+  return h;
+}
+
 /** One 3D view (perspective, or Rhino's flat Top / Front / Right). */
 /** The agent's cursor in the 3D view, like a collaborator's in a shared
  *  document: an arrow and their name, following the changed part on screen
  *  as the camera moves. */
 function AgentPointer({ note, engine, slot = 0 }: { note: { name: string; color: string; what: string; id?: string }; engine: (() => ModelScene | null) | null; slot?: number }) {
   const [at, setAt] = React.useState<{ x: number; y: number } | null>(null);
+  // Where on the model this agent is now: on the part they changed when there
+  // is one; otherwise a spot of their own, picked from who they are and what
+  // they're doing, so each agent has a place and moves on as their work does
+  // (agents working by script never touch a part, and all of them used to sit
+  // on the model's centre in a fixed staircase).
+  const spot = React.useMemo(() => {
+    const h = hashString(`${note.name}|${note.what}`);
+    return { u: 0.12 + ((h & 0xffff) / 0xffff) * 0.76, w: 0.15 + (((h >>> 16) & 0xffff) / 0xffff) * 0.7 };
+  }, [note.name, note.what]);
   React.useEffect(() => {
     if (!engine) {
       setAt(null);
       return;
     }
     let raf = 0;
-    const tick = () => {
-      // On the part they changed, else on the model itself; several agents
-      // fan out so their names don't stack on one spot.
+    const phase = (hashString(note.name) % 1000) / 160;
+    const tick = (t: number) => {
       const e = engine();
-      const base = (note.id ? e?.screenOf(note.id) : null) ?? e?.screenOfAll() ?? null;
-      const p = base ? { x: base.x + slot * 26, y: base.y + slot * 30 } : null;
+      const base = note.id
+        ? (e?.screenOf(note.id) ?? e?.screenAt(spot.u, spot.w) ?? null)
+        : (e?.screenAt(spot.u, spot.w) ?? e?.screenOfAll() ?? null);
+      // A small drift while they work, like a hand on a mouse; each agent
+      // out of step with the others.
+      const s = t / 1000 + phase;
+      const p = base
+        ? { x: base.x + Math.sin(s * 0.9) * 9 + Math.sin(s * 2.3) * 3, y: base.y + Math.cos(s * 0.7) * 6 + slot * 2 }
+        : null;
       setAt((old) => (old && p && Math.abs(old.x - p.x) < 0.5 && Math.abs(old.y - p.y) < 0.5 ? old : p));
       raf = requestAnimationFrame(tick);
     };
     raf = requestAnimationFrame(tick);
     return () => cancelAnimationFrame(raf);
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [note.id, slot, !!engine]);
+  }, [note.id, slot, !!engine, spot.u, spot.w]);
   if (!at) {
     return (
       <div className="pointer-events-none absolute right-3 z-10 flex max-w-[40%] items-center gap-1.5 truncate rounded px-2 py-0.5 text-[11px] font-semibold text-white shadow" data-testid="agent-pointer" style={{ background: note.color, top: 8 + slot * 24 }}>
@@ -1818,7 +1843,7 @@ function AgentPointer({ note, engine, slot = 0 }: { note: { name: string; color:
     );
   }
   return (
-    <div className="pointer-events-none absolute z-10" data-testid="agent-pointer" style={{ left: at.x, top: at.y, transition: "left 120ms linear, top 120ms linear" }}>
+    <div className="pointer-events-none absolute z-10" data-testid="agent-pointer" style={{ left: at.x, top: at.y, transition: "left 450ms cubic-bezier(.2,.7,.2,1), top 450ms cubic-bezier(.2,.7,.2,1)" }}>
       <svg className="drop-shadow" height="18" viewBox="0 0 16 18" width="16">
         <path d="M1 1 L1 15 L5 11 L8 17 L10.5 16 L7.6 10.2 L13 10.2 Z" fill={note.color} stroke="white" strokeWidth="1.2" />
       </svg>
