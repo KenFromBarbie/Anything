@@ -98,6 +98,7 @@ export function ModelEditor({
   path,
   artifactId,
   follow,
+  followBy,
   watchers,
 }: {
   title: string;
@@ -111,6 +112,9 @@ export function ModelEditor({
   /** Watching an agent: each new version of the file, applied in place (the
    *  view and selection stay where they are). */
   follow?: ModelFile;
+  /** Who writes the followed versions (the agent streaming), for their
+   *  pointer on the parts they change. */
+  followBy?: { name: string; color: string };
 }) {
   const [title, setTitle] = React.useState(initialTitle);
   const [series, setSeries] = React.useState(initialSeries);
@@ -123,9 +127,6 @@ export function ModelEditor({
     modelRef.current = m;
     setModelState(m);
   }, []);
-  React.useEffect(() => {
-    if (follow) setModel(follow);
-  }, [follow, setModel]);
   // An agent's new version of the open file: in place; the part they changed
   // is selected, with their name on the viewport.
   const followed = React.useContext(EditorFollowContext);
@@ -144,6 +145,26 @@ export function ModelEditor({
     return () => clearTimeout(t);
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [followed.version]);
+  // The live view: each new version the agent writes lands in place, and the
+  // parts that really changed (compared with the version before) are where
+  // their pointer goes. Nothing changed that can be pointed at (a whole mesh
+  // rewritten by a script) means no pointer on the model, only their flag.
+  React.useEffect(() => {
+    if (!follow) return;
+    const changed = changedIds(modelRef.current.objects, follow.objects);
+    setModel(follow);
+    const first = follow.objects.find((o) => o.id === changed[0]);
+    if (!first || !followBy) return;
+    setAgentNote({
+      name: followBy.name,
+      color: followBy.color,
+      what: `changed ${first.name}${changed.length > 1 ? ` and ${changed.length - 1} more` : ""}`,
+      id: first.id,
+    });
+    const t = setTimeout(() => setAgentNote(null), 60000);
+    return () => clearTimeout(t);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [follow]);
   const [sel, setSelState] = React.useState<string | null>(file.objects[0]?.id ?? null);
   const selRef = React.useRef(sel);
   const setSel = (id: string | null) => {
@@ -1798,10 +1819,13 @@ function AgentPointer({ note, engine, slot = 0 }: { note: { name: string; color:
     }
     let raf = 0;
     const tick = () => {
-      // On the part they changed, else on the model itself; several agents
-      // fan out so their names don't stack on one spot.
+      // Only on a part they really changed (from the file's own diff). With
+      // no such part (a script that rewrote a whole mesh), no pointer on the
+      // model: the flag in the corner says what they're doing. A pointer
+      // parked on the model's centre, or one moving by itself, showed work
+      // that wasn't happening there.
       const e = engine();
-      const base = (note.id ? e?.screenOf(note.id) : null) ?? e?.screenOfAll() ?? null;
+      const base = note.id ? (e?.screenOf(note.id) ?? null) : null;
       const p = base ? { x: base.x + slot * 26, y: base.y + slot * 30 } : null;
       setAt((old) => (old && p && Math.abs(old.x - p.x) < 0.5 && Math.abs(old.y - p.y) < 0.5 ? old : p));
       raf = requestAnimationFrame(tick);

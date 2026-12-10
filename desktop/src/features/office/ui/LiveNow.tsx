@@ -711,7 +711,7 @@ function LiveModelEditor({ path, mtime, watchers }: { path: string; mtime: numbe
   return (
     <div className="h-full overflow-hidden [&>div]:!h-full [&>div]:!min-h-0 [&>div]:!rounded-none [&>div]:!border-0">
       <React.Suspense fallback={null}>
-        <ModelEditor file={first.current} follow={file} key={path} title={title} watchers={watchers} />
+        <ModelEditor file={first.current} follow={file} followBy={watchers?.[0]} key={path} title={title} watchers={watchers} />
       </React.Suspense>
     </div>
   );
