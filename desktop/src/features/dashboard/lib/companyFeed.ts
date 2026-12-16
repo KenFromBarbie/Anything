@@ -15,6 +15,9 @@ import {
  */
 
 const KIND_PROFILE = 0;
+/** Recent messages read per channel (enough for the last one and the
+ *  "waiting" count since my last reply). */
+const MESSAGES_PER_CHANNEL = 20;
 const KIND_NIP29_GROUP_METADATA = 39000;
 const KIND_NIP29_GROUP_MEMBERS = 39002;
 
@@ -78,12 +81,19 @@ async function readCompanyFeed(company: Community, myPubkey: string): Promise<Co
       const channels = await fetchObservedChannels(client, myPubkey);
       if (channels.length === 0) return { companyId: company.id, conversations: [], ceo: null };
       const ids = channels.map((c) => c.id);
-      const [metadata, members, messages, mentions] = await Promise.all([
+      const [metadata, members, perChannel, mentions] = await Promise.all([
         client.fetchEvents({ kinds: [KIND_NIP29_GROUP_METADATA], "#d": ids, limit: 500 }),
         client.fetchEvents({ kinds: [KIND_NIP29_GROUP_MEMBERS], "#d": ids, limit: 500 }),
-        client.fetchEvents({ kinds: [KIND_STREAM_MESSAGE], "#h": ids, limit: 150 }),
+        // Each channel's own latest messages: one shared limit let busy
+        // channels push a quiet DM (the CEO's) out, so it read as empty.
+        Promise.all(
+          ids.map((id) =>
+            client.fetchEvents({ kinds: [KIND_STREAM_MESSAGE], "#h": [id], limit: MESSAGES_PER_CHANNEL }),
+          ),
+        ),
         client.fetchEvents({ kinds: [...HOME_MENTION_EVENT_KINDS], "#p": [myPubkey], limit: 40 }),
       ]);
+      const messages = perChannel.flat();
       const nameOf = new Map<string, string>();
       for (const m of metadata) {
         const id = tag(m, "d");

@@ -413,12 +413,12 @@ function InboxRow({
   return (
     <div className="flex flex-col gap-2 px-4 py-3">
       <button className="flex w-full items-start gap-3 text-left" onClick={() => setOpen((o) => !o)} type="button">
-        <span className="mt-0.5 shrink-0 rounded-md bg-muted px-1.5 py-0.5 text-[11px] font-medium">{company.name}</span>
+        <span className="mt-0.5 shrink-0 rounded-md bg-muted px-1.5 py-0.5 text-2xs font-medium">{company.name}</span>
         <div className="min-w-0 flex-1">
           <div className="flex items-baseline gap-2">
             <span className="truncate font-medium">{title}</span>
             {c.kind === "dm" && c.waiting > 0 ? (
-              <span className="shrink-0 rounded-full bg-primary px-1.5 text-[11px] text-primary-foreground">{c.waiting}</span>
+              <span className="shrink-0 rounded-full bg-primary px-1.5 text-2xs text-primary-foreground">{c.waiting}</span>
             ) : null}
             <span className="ml-auto shrink-0 text-xs text-muted-foreground">{when(c.last?.at)}</span>
           </div>
@@ -512,10 +512,11 @@ function MessageAllCeos({
     );
     setSending(false);
     const failed = targets.filter((_, i) => results[i].status === "rejected").map((t) => t.company.name);
-    if (failed.length) toast.error(`Not sent to: ${failed.join(", ")}`);
+    if (failed.length) toast.error(`Not sent to: ${failed.join(", ")}. Your text is kept to send it to them.`);
     if (failed.length < targets.length) {
       toast.success(`Sent to ${targets.length - failed.length} CEO${targets.length - failed.length === 1 ? "" : "s"}`);
-      setText("");
+      // Kept when any failed: it is still needed for those companies.
+      if (!failed.length) setText("");
       onSent();
     }
   };

@@ -798,10 +798,12 @@ pub async fn office_artifact_delete(app: AppHandle, id: String) -> Result<(), St
     if list.len() == before {
         return Err("no such artifact".into());
     }
-    write_list(&dir.join("index.json"), &list)?;
+    // Files first: one still open elsewhere (a render in Photos) fails the
+    // delete, and the artifact stays listed so it can be deleted later.
     if let Some(folder) = inside(&dir, &id).filter(|p| p.is_dir()) {
         std::fs::remove_dir_all(&folder).map_err(|e| format!("couldn't delete its files: {e}"))?;
     }
+    write_list(&dir.join("index.json"), &list)?;
     let _ = app.emit(ARTIFACT_EVENT, json!({ "id": id }));
     Ok(())
 }

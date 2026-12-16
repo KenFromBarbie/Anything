@@ -23,7 +23,7 @@ import { setMirrorTarget } from "@/features/office/lib/officeMirror";
 import { useAgentPortraitSync } from "@/features/office/lib/agentPortraits";
 import { PausedAgentsBanner } from "@/features/office/ui/PausedAgentsBanner";
 import { startOffice } from "@/features/office/ui/OfficeHost";
-import { FROZEN_CHANGED } from "@/features/office/lib/frozenOffices";
+import { FROZEN_CHANGED, isFrozenError } from "@/features/office/lib/frozenOffices";
 import { hostTheme } from "@/features/office/ui/OfficeScreen";
 
 const OFFICE_APP_URL = "/office-app/index.html";
@@ -61,7 +61,10 @@ export function OfficeBackdrop({ community }: { community?: string }) {
   const [unfrozen, setUnfrozen] = React.useState(0);
   React.useEffect(() => {
     const onChange = (event: Event) => {
-      if ((event as CustomEvent<{ frozen?: boolean }>).detail?.frozen === false) setUnfrozen((n) => n + 1);
+      // Either way: a freeze of the open company must drop its (stopped)
+      // floor, an unfreeze brings it back. Another company's change just
+      // reconnects to the same Office.
+      if (event.type === FROZEN_CHANGED) setUnfrozen((n) => n + 1);
     };
     window.addEventListener(FROZEN_CHANGED, onChange);
     return () => window.removeEventListener(FROZEN_CHANGED, onChange);
@@ -99,7 +102,13 @@ export function OfficeBackdrop({ community }: { community?: string }) {
           return prev ?? c;
         });
       },
-      () => undefined,
+      (error) => {
+        // A frozen company has no Office: show no floor rather than keep the
+        // previous company's (its agents would walk around in this one).
+        if (cancelled || !isFrozenError(String(error))) return;
+        firstHash.current = null;
+        setConn(null);
+      },
     );
     return () => {
       cancelled = true;

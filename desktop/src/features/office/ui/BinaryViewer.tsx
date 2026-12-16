@@ -68,7 +68,7 @@ export function BinaryThumb({ src }: { src: string }) {
   const data = useBinary(src);
   if (!data || data === "error") return null;
   return (
-    <div className="flex h-full flex-col justify-center gap-1 bg-[#14161c] p-4 font-mono text-[11px] text-emerald-300/90">
+    <div className="flex h-full flex-col justify-center gap-1 bg-[#14161c] p-4 font-mono text-2xs text-emerald-300/90">
       <div className="flex items-center gap-2 text-sm text-white">
         <Binary className="h-4 w-4" />
         {data.program.name}
@@ -120,7 +120,7 @@ export function BinaryViewer({ src }: { src: string }) {
   const p = data.program;
 
   return (
-    <div className="flex h-full min-h-[480px] flex-col bg-[#101217] text-[13px] text-white/90">
+    <div className="flex h-full min-h-[480px] flex-col bg-[#101217] text-sm text-white/90">
       <div className="flex flex-wrap items-center gap-x-4 gap-y-1 border-b border-white/10 px-4 py-2">
         <span className="flex items-center gap-2 font-medium text-white">
           <Binary className="h-4 w-4 text-emerald-400" />
@@ -169,7 +169,7 @@ export function BinaryViewer({ src }: { src: string }) {
                 value={query}
               />
             </div>
-            <label className="flex items-center gap-2 border-b border-white/10 px-2 py-1 text-[11px] text-white/50">
+            <label className="flex items-center gap-2 border-b border-white/10 px-2 py-1 text-2xs text-white/50">
               <input
                 checked={decompiledOnly}
                 onChange={(e) => setDecompiledOnly(e.target.checked)}
@@ -181,7 +181,7 @@ export function BinaryViewer({ src }: { src: string }) {
               {shown.slice(0, 2000).map((f) => (
                 <button
                   className={cn(
-                    "flex w-full items-baseline gap-2 px-2 py-1 text-left font-mono text-[11px] hover:bg-white/5",
+                    "flex w-full items-baseline gap-2 px-2 py-1 text-left font-mono text-2xs hover:bg-white/5",
                     current?.address === f.address && "bg-emerald-500/15",
                   )}
                   key={f.address}
@@ -254,7 +254,7 @@ export function BinaryViewer({ src }: { src: string }) {
                         {list.length === 0 ? <div className="text-white/30">None</div> : null}
                         {list.map(([name, address]) => (
                           <button
-                            className="block w-full truncate rounded px-1 py-0.5 text-left font-mono text-[11px] hover:bg-white/5 disabled:opacity-50"
+                            className="block w-full truncate rounded px-1 py-0.5 text-left font-mono text-2xs hover:bg-white/5 disabled:opacity-50"
                             disabled={!byAddress.has(address)}
                             key={address}
                             onClick={() => go(address)}

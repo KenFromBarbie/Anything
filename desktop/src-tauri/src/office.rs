@@ -746,7 +746,15 @@ pub async fn office_frozen(app: AppHandle) -> Result<Vec<String>, String> {
 /// Freeze (stop its Office, keep it stopped) or unfreeze a company, by its
 /// relay address.
 #[tauri::command]
-pub async fn office_set_frozen(app: AppHandle, community: String, frozen: bool) -> Result<(), String> {
+pub async fn office_set_frozen(
+    app: AppHandle,
+    state: State<'_, OfficeState>,
+    community: String,
+    frozen: bool,
+) -> Result<(), String> {
+    // Held like office_connect holds it: an Office mid-start finishes (and is
+    // then stopped below) instead of being pushed as running after the stop.
+    let _starting = state.start_lock.lock().await;
     // Empty: the company that is open now (the Office page's Unfreeze).
     let key = match normalize_community(&community) {
         k if k.is_empty() => current_community(&app),

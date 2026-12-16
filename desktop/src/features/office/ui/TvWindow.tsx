@@ -302,7 +302,7 @@ export function TvWindow() {
           )}
         </div>
         <div className="relative flex h-[14px] items-center justify-center">
-          <span className="select-none text-[8px] font-semibold tracking-[0.32em] text-white/55">SAMSNUG</span>
+          <span className="select-none text-3xs font-semibold tracking-[0.32em] text-white/55">SAMSNUG</span>
           <span className="absolute bottom-[2px] right-3 h-[2px] w-[2px] rounded-full bg-red-500/80" />
         </div>
       </div>

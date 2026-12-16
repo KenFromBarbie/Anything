@@ -194,13 +194,13 @@ mod imp {
             loop {
                 std::thread::sleep(Duration::from_millis(700));
                 let procs = processes();
-                let mut seen = SEEN.lock().unwrap();
+                let mut seen = SEEN.lock().unwrap_or_else(|e| e.into_inner());
                 let seen = seen.get_or_insert_with(HashSet::new);
                 // Forget closed ones (and tell the page).
                 let gone: Vec<i64> = seen.iter().copied().filter(|&h| unsafe { IsWindow(h as HWND) } == 0).collect();
                 for h in gone {
                     seen.remove(&h);
-                    EMBEDDED.lock().unwrap().get_or_insert_with(HashMap::new).remove(&h);
+                    EMBEDDED.lock().unwrap_or_else(|e| e.into_inner()).get_or_insert_with(HashMap::new).remove(&h);
                     let _ = app.emit("agent-window-closed", h);
                 }
                 for hwnd in top_windows() {
@@ -241,7 +241,20 @@ mod imp {
         app.get_webview_window("main")?.hwnd().ok().map(|h| h.0 as HWND)
     }
 
+    /// Only windows the watcher announced as an agent's: the commands take a
+    /// handle from the page, and must not move or close any other window on
+    /// the owner's desktop.
+    fn announced(hwnd: i64) -> bool {
+        SEEN.lock()
+            .unwrap_or_else(|e| e.into_inner())
+            .as_ref()
+            .is_some_and(|seen| seen.contains(&hwnd))
+    }
+
     pub fn place<R: Runtime>(app: &AppHandle<R>, hwnd: i64, x: f64, y: f64, w: f64, h: f64, visible: bool) -> Result<(), String> {
+        if !announced(hwnd) {
+            return Err("not an agent's window".into());
+        }
         let target = hwnd as HWND;
         unsafe {
             if IsWindow(target) == 0 {
@@ -254,7 +267,7 @@ mod imp {
         }
         let parent = main_hwnd(app).ok_or("no main window")?;
         let scale = app.get_webview_window("main").and_then(|w| w.scale_factor().ok()).unwrap_or(1.0);
-        let mut embedded = EMBEDDED.lock().unwrap();
+        let mut embedded = EMBEDDED.lock().unwrap_or_else(|e| e.into_inner());
         let embedded = embedded.get_or_insert_with(HashMap::new);
         unsafe {
             if !embedded.contains_key(&hwnd) {
@@ -314,6 +327,9 @@ mod imp {
     }
 
     pub fn close(hwnd: i64) {
+        if !announced(hwnd) {
+            return;
+        }
         unsafe {
             PostMessageW(hwnd as HWND, WM_CLOSE, 0 as WPARAM, 0 as LPARAM);
         }

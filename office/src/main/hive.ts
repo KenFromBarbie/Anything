@@ -196,6 +196,8 @@ export interface SpawnInjection {
 }
 
 const HOP_CAP = 12;
+/** How long mail waits before asking for the same resting agent again. */
+const RESTORE_REQUEST_BACKOFF_MS = 10 * 60_000;
 
 function sleepSync(ms: number): void {
   const sab = new SharedArrayBuffer(4);
@@ -1595,11 +1597,20 @@ export class HiveManager {
     return true;
   }
 
+  /** When mail last asked for each resting agent back (see requestRestore). */
+  private restoreAskedAt = new Map<string, number>();
+
   /** Ask for a resting agent back (HIVE_ROOT/restore-requests, which the
    *  Office picks up as it does the CEO's own requests). Best-effort. */
   private requestRestore(id: string, reason: string): void {
     const root = this.root();
     if (!root) return;
+    // One request per agent per window: with memory under the floor each
+    // request is refused, and asking again on every message (each refusal
+    // reported to the CEO) would only feed itself.
+    const now = Date.now();
+    if (now - (this.restoreAskedAt.get(id) ?? 0) < RESTORE_REQUEST_BACKOFF_MS) return;
+    this.restoreAskedAt.set(id, now);
     try {
       const dir = join(root, 'restore-requests');
       mkdirSync(dir, { recursive: true });

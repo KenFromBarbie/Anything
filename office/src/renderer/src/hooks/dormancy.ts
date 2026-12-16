@@ -7,7 +7,13 @@ import { lastRestoreNote, restoreFromHost } from './useRestoreTeam';
 /** Tell the CEO a restore it asked for didn't (fully) happen: the request
  *  file is used up, so without this the CEO waits on people who never come
  *  (overnight, low memory refused them and only the console knew). */
+const toldAt = new Map<string, number>();
 function tellCeoRestoreFailed(asked: string, why: string): void {
+  // The same failure once per 10 minutes: a refusal repeated on every retry
+  // would wake the CEO each time and feed itself.
+  const now = Date.now();
+  if (now - (toldAt.get(asked) ?? 0) < 10 * 60_000) return;
+  toldAt.set(asked, now);
   void window.cth.hiveSend({
     to: 'god',
     act: 'inform',
@@ -100,6 +106,17 @@ export function useCeoRestores(enabled: boolean): void {
             if (a.dormant && (r.all || r.ids.includes(a.id))) await wakeDormant(a);
           }
           const ids = r.all ? undefined : r.ids.filter((id) => restorableAgents.some((a) => a.id === id));
+          // Asked for by name but not restorable (tidied off the list, never
+          // on it): say so, or mail waiting for them sits unread unseen.
+          const missing = r.all
+            ? []
+            : r.ids.filter((id) => !ids?.includes(id) && !agents.some((a) => a.id === id));
+          if (missing.length) {
+            tellCeoRestoreFailed(
+              missing.join(', '),
+              'they are not on the restore list (their job was finished or they were set aside), so they cannot be brought back; hire a new worker for any open task of theirs',
+            );
+          }
           if (ids && ids.length === 0) continue;
           if (restorableAgents.length === 0) continue;
           const asked = r.all ? 'the whole team' : (ids ?? []).join(', ');
